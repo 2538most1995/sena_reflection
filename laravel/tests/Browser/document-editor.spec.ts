@@ -929,6 +929,76 @@ test.describe('Web document editor against an isolated Laravel fixture', () => {
     await writeFile('output/pdf/learning-center-server.pdf', serverPdf)
   })
 
+  test('three independent signature images survive draft finalization and only enabled images are exported', async ({ page }, testInfo) => {
+    test.setTimeout(120_000)
+    const created = await api<{ data: { draft: { id: string; lock_version: number } } }>(page, 'POST', '/teaching-drafts', { payload: {
+      scope: { tambon: 'workflow-tambon', year: '2569', semester: '2', week: 17, date: '2026-11-12' },
+      enabled_level_codes: ['1'], active_level_code: '1',
+      levels: { '1': { subject: 'ทดสอบรูปลายเซ็น', class_group_code: 'SIGN-1', class_name: 'กลุ่มทดสอบ', result: 'ทดสอบเอกสารก่อนพิมพ์', attendance_mode: 'counts', total: 2, present: 1 } },
+    } })
+    expect(created.status).toBe(201)
+    const draftId = created.data.data.draft.id
+    await page.goto(`/teaching-drafts/${draftId}/document/1`)
+    const manage = page.getByRole('button', { name: 'จัดการลายเซ็น', exact: true })
+    const dialog = page.getByRole('dialog', { name: 'จัดการรูปลายเซ็น', exact: true })
+    await manage.click()
+    const labels = ['ผู้บันทึก', 'หัวหน้างาน', 'ผู้อำนวยการ']
+    for (const [index, label] of labels.entries()) {
+      const card = dialog.getByRole('region', { name: label, exact: true })
+      const data = await page.evaluate(color => {
+        const canvas = document.createElement('canvas')
+        canvas.width = 180; canvas.height = 52
+        const ctx = canvas.getContext('2d')!
+        ctx.strokeStyle = color; ctx.lineWidth = 4
+        ctx.beginPath(); ctx.moveTo(14, 39); ctx.lineTo(60, 14); ctx.lineTo(96, 35); ctx.lineTo(159, 16); ctx.stroke()
+        return canvas.toDataURL('image/png').split(',')[1]
+      }, ['#2563eb', '#dc2626', '#0f766e'][index])
+      const chooser = page.waitForEvent('filechooser')
+      await card.getByRole('button', { name: 'เพิ่มรูป', exact: true }).click()
+      await (await chooser).setFiles({ name: `sample-${index}.png`, mimeType: 'image/png', buffer: Buffer.from(data, 'base64') })
+      await expect(card.getByRole('switch')).toBeChecked()
+    }
+    await dialog.getByRole('switch', { name: 'ใช้ลายเซ็นหัวหน้างาน' }).click()
+    await dialog.getByRole('button', { name: 'เสร็จแล้ว' }).click()
+    await saved(page)
+    const draft = await api<{ data: { draft: { lock_version: number } } }>(page, 'GET', `/teaching-drafts/${draftId}`)
+    const finalized = await api<{ data: { record_ids: string[] } }>(page, 'POST', `/teaching-drafts/${draftId}/finalize`, {
+      lock_version: draft.data.data.draft.lock_version, idempotency_key: randomUUID(), confirmed: true,
+    })
+    expect(finalized.status).toBe(200)
+    const recordId = finalized.data.data.record_ids[0]
+    await page.goto(`/records/${recordId}/document`)
+    const pictures = page.locator('.document-body-editor .record-signature-image')
+    await expect(pictures).toHaveCount(2)
+    await manage.click()
+    const supervisor = dialog.getByRole('region', { name: 'หัวหน้างาน', exact: true })
+    await expect(supervisor.getByRole('img')).toHaveCount(1)
+    await expect(supervisor.getByRole('switch')).not.toBeChecked()
+    await supervisor.getByRole('switch').click()
+    await expect(pictures).toHaveCount(3)
+    await supervisor.getByRole('switch').click()
+    await dialog.getByRole('button', { name: 'เสร็จแล้ว' }).click()
+    await saved(page)
+    const downloadPromise = page.waitForEvent('download')
+    await page.getByRole('button', { name: 'DOCX', exact: true }).click()
+    const download = await downloadPromise
+    const archive = await JSZip.loadAsync(await readFile((await download.path())!))
+    const xml = await archive.file('word/document.xml')!.async('string')
+    expect(xml.match(/<w:drawing>/g)).toHaveLength(2)
+
+    const verification = await page.context().newPage()
+    await verification.goto(`/records/${recordId}/browser-print`)
+    await expect(verification.locator('body')).toHaveAttribute('data-document-print-ready', 'true', { timeout: 25_000 })
+    await expect(verification.locator('.record-signature-image')).toHaveCount(2)
+    await expect(verification.locator('.record-signature[data-record-index="2"]')).toContainText('หัวหน้างาน')
+    await verification.close()
+    const server = await page.request.get(`/records/${recordId}/print`, { headers: { Accept: 'application/pdf' }, timeout: 60_000 })
+    expect(server.status()).toBe(200)
+    const pdf = await server.body()
+    expect(pdf.subarray(0, 5).toString()).toBe('%PDF-')
+    await writeFile(testInfo.outputPath('signature-images.pdf'), pdf)
+  })
+
   test('the original record route uses the advanced editor with the original Thai form and saves before printing', async ({ page }) => {
     const recordId = ownsFixture ? (legacyRecordId ||= fixture!.seedLegacyRecord()) : process.env.SENA_E2E_RECORD_ID
     test.skip(!recordId, 'Provide the ID of a dedicated isolated report fixture to test the record binding.')

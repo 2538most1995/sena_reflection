@@ -9,6 +9,7 @@ import { AppLink } from '@/components/app-link'
 import { Button } from '@/components/ui/button'
 import { EditorRibbon, type EditorView } from '@/components/editor/editor-ribbon'
 import { ObjectProperties } from '@/components/editor/object-properties'
+import { SignatureImages } from '@/components/editor/signature-images'
 import { DocumentCanvas } from '@/components/editor/document-canvas'
 import { nativeTextSelectionActive } from '@/components/editor/document-native-selection'
 import { useDocumentAutosave } from '@/hooks/use-document-autosave'
@@ -21,6 +22,7 @@ import { printDocumentInPlace } from '@/lib/document-print'
 import { createDocumentThumbnails, type DocumentPageView } from '@/lib/document-thumbnails'
 import { constrainObject } from '@/lib/document-layout'
 import { findDocumentText } from '@/lib/document-search'
+import { updateSignature } from '@/lib/document-signatures'
 import '@/../css/document-editor.css'
 
 function plainDocumentText(document: WebDocument): string {
@@ -301,6 +303,13 @@ export default function DocumentEdit({ document: initial, editorContext }: { doc
     </section>
     {context && <p className="de-source-note"><b>จัดเอกสารก่อนพิมพ์</b> · เริ่มจากรูปแบบเอกสารเดิม แก้ข้อความ รูปภาพ และจัดวางได้จากแถบเครื่องมือ{context.kind === 'draft' ? ' · บันทึกลงฉบับร่าง' : ''}</p>}
     {!context && doc.sourceRecordId && <p className="de-source-note">เอกสารสำเนาจาก <AppLink href={appUrl(`/records/${doc.sourceRecordId}`)}>บันทึกหลังสอน</AppLink> · บันทึกการแก้ไขและประวัติรุ่นไว้ในเอกสารฉบับนี้</p>}
+    <div className="border-b bg-background px-4 py-2 empty:hidden">
+      <SignatureImages key={doc.id} document={doc} disabled={busy || autosave.status === 'conflict'} onUpdate={(index, attrs, asset) => {
+        const current = autosave.latest.current
+        const content = updateSignature(current.content, index, attrs)
+        commit({ content, ...(asset ? { assets: [...current.assets, asset] } : {}) }, { historyBoundary: true })
+      }} />
+    </div>
     <EditorRibbon editor={editor} document={doc} onChange={commit} insertObject={insertObject} uploadImage={uploadImage} zoom={zoom} setZoom={setZoom} fit={fit} view={view} setView={setView} onFind={() => setModal('find')} onPrint={print} onDocx={docx} onVersions={loadVersions} busy={busy} wordCount={wordCount} onReview={() => setModal('review')} />
     {(notice || autosave.error) && <div className="de-notice" role="alert"><span>{notice || autosave.error}</span><button aria-label="ปิดข้อความแจ้งเตือน" onClick={() => { setNotice(''); autosave.clearError() }}><X size={16} /></button></div>}
     {autosave.status === 'conflict' && <div className="de-notice"><span>ระบบหยุดบันทึกอัตโนมัติเพื่อเก็บฉบับที่คุณกำลังแก้ไข</span><Button size="sm" variant="outline" onClick={keepCopy} disabled={busy}><Copy size={15} />เก็บเป็นเอกสารใหม่</Button><Button size="sm" variant="outline" disabled={busy} onClick={loadLatest}>โหลดรุ่นล่าสุด</Button></div>}

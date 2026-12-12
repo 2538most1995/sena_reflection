@@ -114,6 +114,27 @@ class DocumentApiTest extends TestCase
         Storage::disk('local')->assertMissing('documents/'.$id);
     }
 
+    public function test_signature_images_can_be_retained_when_disabled_but_must_belong_to_the_document(): void
+    {
+        $id = $this->actingAs($this->owner)->postJson('/api/documents', [])->assertCreated()->json('document.id');
+        $asset = $this->postJson('/api/documents/'.$id.'/assets', ['file' => UploadedFile::fake()->image('signature.png')])->assertCreated()->json('asset');
+        $content = ['type' => 'doc', 'content' => [[
+            'type' => 'recordSignature',
+            'attrs' => ['index' => 1, 'signatureEnabled' => false, 'assetId' => $asset['id'], 'src' => $asset['url'], 'imageWidth' => 90, 'imageHeight' => 40],
+            'content' => [['type' => 'paragraph', 'content' => [['type' => 'text', 'text' => 'ผู้บันทึก']]]],
+        ]]];
+        $this->putJson('/api/documents/'.$id, ['revision' => 1, 'content' => $content])->assertOk()
+            ->assertJsonPath('document.content.content.0.attrs.signatureEnabled', false)
+            ->assertJsonPath('document.content.content.0.attrs.assetId', $asset['id']);
+
+        $otherId = $this->postJson('/api/documents', [])->assertCreated()->json('document.id');
+        $this->putJson('/api/documents/'.$otherId, ['revision' => 1, 'content' => $content])
+            ->assertUnprocessable()->assertJsonValidationErrors('content.content.0.attrs.src');
+        $content['content'][0]['attrs'] = ['index' => 1, 'signatureEnabled' => true];
+        $this->putJson('/api/documents/'.$id, ['revision' => 2, 'content' => $content])
+            ->assertUnprocessable()->assertJsonValidationErrors('content.content.0.attrs.assetId');
+    }
+
     public function test_upload_rejects_svg_executable_content_and_large_files(): void
     {
         $document = Document::factory()->create(['user_id' => $this->owner->id]);

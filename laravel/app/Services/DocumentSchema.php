@@ -155,13 +155,29 @@ class DocumentSchema
             'recordInfoCell' => ['width' => ['nullable', 'numeric', 'between:0,1000'], 'unit' => ['nullable', Rule::in(['percent', 'px'])], 'dotted' => ['nullable', 'boolean'], 'label' => ['nullable', 'boolean'], 'nowrap' => ['nullable', 'boolean']],
             'recordSectionTitle' => ['spaceBefore' => ['nullable', 'numeric', 'between:0,300']],
             'recordBody' => ['minLines' => ['nullable', 'integer', 'between:0,100'], 'lineSpacing' => ['nullable', 'numeric', 'between:12,100'], 'align' => ['nullable', Rule::in(['left', 'center', 'right', 'justify', 'thai-distributed'])], 'spaceAfter' => ['nullable', 'numeric', 'between:0,300'], 'firstIndent' => ['nullable', 'numeric', 'between:0,160']],
-            'recordSignature' => ['index' => ['required', 'integer', 'between:1,3'], 'align' => ['nullable', Rule::in(['left', 'center', 'right'])], 'width' => ['nullable', 'numeric', 'between:80,1000'], 'marginTop' => ['nullable', 'numeric', 'between:0,500']],
+            'recordSignature' => [
+                'index' => ['required', 'integer', 'between:1,3'],
+                'align' => ['nullable', Rule::in(['left', 'center', 'right'])],
+                'width' => ['nullable', 'numeric', 'between:80,1000'],
+                'marginTop' => ['nullable', 'numeric', 'between:0,500'],
+                'signatureEnabled' => ['nullable', 'boolean:strict'],
+                'assetId' => ['nullable', 'uuid'],
+                'src' => ['nullable', 'string', 'max:2000'],
+                'imageWidth' => ['nullable', 'numeric', 'between:1,144'],
+                'imageHeight' => ['nullable', 'numeric', 'between:1,44'],
+            ],
             'recordGroup' => ['spaceBefore' => ['nullable', 'numeric', 'between:-120,500'], 'borderTop' => ['nullable', 'boolean']],
             default => [],
         });
         $this->validateAttrs($attrs, $rules, $path);
         if ($type === 'image') {
             $this->validateAsset($attrs['src'], $attrs['assetId'] ?? null, $document, $path.'.src');
+        }
+        if ($type === 'recordSignature' && (! empty($attrs['assetId']) || ! empty($attrs['src']) || ! empty($attrs['signatureEnabled']))) {
+            if (empty($attrs['assetId']) || empty($attrs['src'])) {
+                $this->reject($path.'.assetId', 'กรุณาเลือกไฟล์ลายเซ็นของเอกสารนี้');
+            }
+            $this->validateAsset($attrs['src'], $attrs['assetId'], $document, $path.'.src');
         }
     }
 

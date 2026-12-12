@@ -399,8 +399,13 @@ export const RecordSignature = Node.create({
     index: numericAttribute('index', 1, 1, 3), width: numericAttribute('width', 430, 80, 1000), marginTop: numericAttribute('marginTop', 16, -240, 240),
     offsetX: numericAttribute('offsetX', 0), offsetY: numericAttribute('offsetY', 0),
     align: { default: 'right', parseHTML: element => element.getAttribute('data-record-align') || 'right', renderHTML: attributes => ({ 'data-record-align': ['left', 'center', 'right'].includes(String(attributes.align)) ? String(attributes.align) : 'right' }) },
+    signatureEnabled: { default: false, rendered: false },
+    assetId: { default: null, rendered: false },
+    src: { default: null, rendered: false },
+    imageWidth: { default: null, rendered: false },
+    imageHeight: { default: null, rendered: false },
   } },
-  parseHTML: () => [{ tag: 'div[data-record-node="signature"]' }],
+  parseHTML: () => [{ tag: 'div[data-record-node="signature"]', contentElement: '.record-signature-box' }],
   renderHTML({ node, HTMLAttributes }) {
     const align = node.attrs.align === 'left' ? 'flex-start' : node.attrs.align === 'center' ? 'center' : 'flex-end'
     return ['div', mergeAttributes(HTMLAttributes, { 'data-record-node': 'signature', class: 'record-signature', style: `justify-content:${align};margin-top:${(Number(node.attrs.marginTop) || 0) + (Number(node.attrs.offsetY) || 0)}px` }), ['div', { class: 'record-signature-content', style: `width:${Number(node.attrs.width) || 430}px;transform:translateX(${Number(node.attrs.offsetX) || 0}px)` }, ['div', { class: 'record-signature-box' }, 0]]]
@@ -415,6 +420,11 @@ export const RecordSignature = Node.create({
       box.className = 'record-signature-content'
       const contentDOM = document.createElement('div')
       contentDOM.className = 'record-signature-box'
+      const image = document.createElement('img')
+      image.className = 'record-signature-image'
+      image.contentEditable = 'false'
+      image.draggable = false
+      image.alt = 'ลายเซ็น'
       const handle = document.createElement('button')
       handle.type = 'button'
       handle.className = 'record-signature-move-handle'
@@ -440,6 +450,15 @@ export const RecordSignature = Node.create({
         if (!dragging) dom.style.marginTop = `${(Number(next.attrs.marginTop) || 0) + (Number(next.attrs.offsetY) || 0)}px`
         box.style.width = `${Number(next.attrs.width) || 430}px`
         if (!dragging) box.style.transform = `translateX(${Number(next.attrs.offsetX) || 0}px)`
+        if (next.attrs.signatureEnabled && next.attrs.src) {
+          image.width = Number(next.attrs.imageWidth) || 144
+          image.height = Number(next.attrs.imageHeight) || 44
+          if (image.getAttribute('src') !== next.attrs.src) image.src = next.attrs.src
+          if (!image.parentElement) box.insertBefore(image, contentDOM)
+        } else {
+          image.remove()
+          image.removeAttribute('src')
+        }
         handle.title = `ลากเพื่อย้ายลายเซ็นที่ ${next.attrs.index} · ลูกศรขยับ 1 px · Shift 10 px`
         handle.setAttribute('aria-label', `ลากเพื่อย้ายลายเซ็นที่ ${next.attrs.index}`)
         return true
@@ -524,8 +543,8 @@ export const RecordSignature = Node.create({
         dom, contentDOM, update,
         selectNode: () => dom.classList.add('ProseMirror-selectednode'),
         deselectNode: () => dom.classList.remove('ProseMirror-selectednode'),
-        stopEvent: event => event.target instanceof Element && (event.target === handle || handle.contains(event.target)),
-        ignoreMutation: mutation => mutation.type !== 'selection' && ((mutation.type === 'attributes' && ([dom, box, handle] as HTMLElement[]).includes(mutation.target as HTMLElement)) || handle.contains(mutation.target)),
+        stopEvent: event => event.target instanceof Element && (event.target === image || event.target === handle || handle.contains(event.target)),
+        ignoreMutation: mutation => mutation.type !== 'selection' && !contentDOM.contains(mutation.target),
         destroy: () => { finish(false); draggable.unset() },
       }
     }

@@ -104,7 +104,7 @@ class BoundDocumentRenderer
         }
         $references = [];
         $collect = function (array $node) use (&$collect, &$references): void {
-            if (($node['type'] ?? null) === 'image') {
+            if ($this->hasVisibleImage($node)) {
                 $id = $node['attrs']['assetId'] ?? null;
                 if (! is_string($id) || $id === '') {
                     throw new RuntimeException('A document image has no private asset identifier.');
@@ -144,8 +144,10 @@ class BoundDocumentRenderer
             }
         }
         $replace = function (array $node) use (&$replace, $images): array {
-            if (($node['type'] ?? null) === 'image') {
+            if ($this->hasVisibleImage($node)) {
                 $node['attrs']['src'] = $images[$node['attrs']['assetId']];
+            } elseif (($node['type'] ?? null) === 'recordSignature') {
+                unset($node['attrs']['src'], $node['attrs']['assetId']);
             }
             if (isset($node['content'])) {
                 $node['content'] = array_map($replace, $node['content']);
@@ -166,6 +168,13 @@ class BoundDocumentRenderer
         $model['assets'] = [];
 
         return $model;
+    }
+
+    private function hasVisibleImage(array $node): bool
+    {
+        $type = $node['type'] ?? null;
+
+        return $type === 'image' || ($type === 'recordSignature' && ! empty($node['attrs']['signatureEnabled']));
     }
 
     private function buildFile(string $root, string $file): string

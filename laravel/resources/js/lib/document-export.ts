@@ -469,7 +469,13 @@ async function recordBlocks(node: JSONContent, context: Context): Promise<Block[
   }
   if (node.type === 'recordSignature') {
     const width = Math.max(1, Math.min(contentWidth(context), pxToTwips(numberValue(attrs.width, 430))))
-    const blocks = await convertBlocks(childrenOf(node), {
+    const children = childrenOf(node)
+    const signature: JSONContent[] = attrs.signatureEnabled && attrs.src ? [{
+      type: 'paragraph',
+      attrs: { textAlign: 'center' },
+      content: [{ type: 'image', attrs: { src: attrs.src, assetId: attrs.assetId, width: attrs.imageWidth || 144, height: attrs.imageHeight || 44, alt: 'ลายเซ็น' } }],
+    }] : []
+    const blocks = await convertBlocks([...signature, ...children], {
       ...context, availableWidth: width,
       runDefaults: { font: 'THSarabunNew', size: 32, sizeComplexScript: 32, color: '000000' },
       paragraphDefaults: { alignment: AlignmentType.CENTER, keepLines: true, spacing: { before: 0, after: 0, line: pxToTwips(26), lineRule: LineRuleType.AT_LEAST } },
