@@ -15,6 +15,7 @@ use App\Services\AttendanceReportService;
 use App\Services\LegacyDocxService;
 use App\Services\LegacyPrintService;
 use App\Services\RecordPdfService;
+use Illuminate\Database\Eloquent\Builder;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\Auth;
@@ -113,31 +114,46 @@ class LegacyApiController extends Controller
             return $this->error('Unauthorized access');
         }
 
-        $records = TeachingRecord::query()->select(['id', 'tambon', 'subject', 'subject_code', 'class_group_code', 'class_name', 'week', 'date', 'total', 'created_at'])->get();
+        $start = now()->startOfMonth();
+        $totals = TeachingRecord::query()->toBase()->select('tambon')
+            ->selectRaw('COUNT(*) AS records, SUM(total) AS students, SUM(CASE WHEN date >= ? AND date < ? THEN 1 ELSE 0 END) AS current_month',
+                [$start->toDateString(), $start->copy()->addMonth()->toDateString()])
+            ->groupBy('tambon')->get();
         $uniqueStudents = RecordAttendance::query()->distinct('student_id')->count('student_id');
-        $fallback = (int) $records->sum('total');
-        $monthly = DB::table('record_attendance as ra')->join('records as r', 'r.id', '=', 'ra.record_id')
-            ->select(['r.date', 'ra.student_id'])->get()->groupBy(fn ($row) => substr((string) $row->date, 0, 7));
-        $thaiMonths = ['01' => 'ม.ค.', '02' => 'ก.พ.', '03' => 'มี.ค.', '04' => 'เม.ย.', '05' => 'พ.ค.', '06' => 'มิ.ย.', '07' => 'ก.ค.', '08' => 'ส.ค.', '09' => 'ก.ย.', '10' => 'ต.ค.', '11' => 'พ.ย.', '12' => 'ธ.ค.'];
-        $monthlyStudents = $monthly->map(function ($rows, $key) use ($thaiMonths) {
-            [$year, $month] = explode('-', $key);
-
-            return ['month' => $key, 'label' => ($thaiMonths[$month] ?? $month).' '.((int) $year + 543), 'count' => $rows->pluck('student_id')->unique()->count()];
-        })->sortBy('month')->values()->all();
+        $fallback = (int) $totals->sum('students');
+        $recent = TeachingRecord::query()->orderByDesc('date')->orderByDesc('created_at')->limit(8)
+            ->get(['id', 'tambon', 'subject', 'subject_code', 'class_group_code', 'class_name', 'week', 'date', 'total', 'created_at']);
 
         return $this->success('fetch dashboard data', [
             'stats' => [
-                'total' => $records->count(),
-                'thisMonth' => $records->filter(fn ($record) => optional($record->date)->format('Y-m') === now()->format('Y-m'))->count(),
-                'tambonsDone' => $records->pluck('tambon')->unique()->count(),
+                'total' => (int) $totals->sum('records'),
+                'thisMonth' => (int) $totals->sum('current_month'),
+                'tambonsDone' => $totals->count(),
                 'totalStudents' => $uniqueStudents > 0 ? $uniqueStudents : $fallback,
                 'uniqueStudents' => $uniqueStudents,
                 'totalStudentsFallback' => $fallback,
             ],
-            'monthlyStudents' => $monthlyStudents,
-            'recentRecords' => $records->sortByDesc(fn ($record) => ((string) $record->date).((string) $record->created_at))->take(8)->map(fn ($record) => $this->recordPayload($record))->values()->all(),
-            'tambonStatus' => $records->countBy('tambon')->all(),
+            'monthlyStudents' => $this->monthlyStudents(TeachingRecord::query(), false),
+            'recentRecords' => $recent->map(fn ($record) => $this->recordPayload($record))->values()->all(),
+            'tambonStatus' => $totals->mapWithKeys(static fn ($row) => [$row->tambon => (int) $row->records])->all(),
         ]);
+    }
+
+    /** @return list<array{month: string, label: string, count: int}> */
+    private function monthlyStudents(Builder $records, bool $includeEmpty): array
+    {
+        $thaiMonths = ['01' => 'ม.ค.', '02' => 'ก.พ.', '03' => 'มี.ค.', '04' => 'เม.ย.', '05' => 'พ.ค.', '06' => 'มิ.ย.', '07' => 'ก.ค.', '08' => 'ส.ค.', '09' => 'ก.ย.', '10' => 'ต.ค.', '11' => 'พ.ย.', '12' => 'ธ.ค.'];
+
+        return $records->toBase()
+            ->join('record_attendance as ra', 'ra.record_id', '=', 'records.id', $includeEmpty ? 'left' : 'inner')
+            ->whereNotNull('records.date')
+            ->selectRaw('SUBSTR(records.date, 1, 7) AS period, COUNT(DISTINCT ra.student_id) AS students')
+            ->groupBy('period')->orderBy('period')->get()
+            ->map(static function ($row) use ($thaiMonths): array {
+                [$year, $month] = explode('-', $row->period);
+
+                return ['month' => $row->period, 'label' => ($thaiMonths[$month] ?? $month).' '.((int) $year + 543), 'count' => (int) $row->students];
+            })->all();
     }
 
     public function records(Request $request): JsonResponse
@@ -165,18 +181,10 @@ class LegacyApiController extends Controller
                 ->when($request->filled('search'), function ($q) use ($request) {
                     $search = addcslashes(trim((string) $request->query('search')), '%_\\');
                     $q->where(fn ($inner) => $inner->where('subject', 'like', "%{$search}%")->orWhere('subject_code', 'like', "%{$search}%"));
-                })
-                ->withCount('images')->orderByDesc('date')->orderByDesc('created_at');
-            $records = $query->get();
-            $ids = $records->pluck('id');
-            $attendance = RecordAttendance::query()->whereIn('record_id', $ids)->get(['record_id', 'student_id']);
-            $monthly = $records->groupBy(fn ($record) => optional($record->date)->format('Y-m'))->filter(fn ($rows, $key) => $key !== '');
-            $thaiMonths = ['01' => 'ม.ค.', '02' => 'ก.พ.', '03' => 'มี.ค.', '04' => 'เม.ย.', '05' => 'พ.ค.', '06' => 'มิ.ย.', '07' => 'ก.ค.', '08' => 'ส.ค.', '09' => 'ก.ย.', '10' => 'ต.ค.', '11' => 'พ.ย.', '12' => 'ธ.ค.'];
-            $monthlyStudents = $monthly->map(function ($rows, $key) use ($attendance, $thaiMonths) {
-                [$year, $month] = explode('-', $key);
-
-                return ['month' => $key, 'label' => ($thaiMonths[$month] ?? $month).' '.((int) $year + 543), 'count' => $attendance->whereIn('record_id', $rows->pluck('id'))->pluck('student_id')->unique()->count()];
-            })->sortBy('month')->values()->all();
+                });
+            $records = (clone $query)->withCount('images')->orderByDesc('date')->orderByDesc('created_at')->get();
+            $uniqueStudents = (clone $query)->join('record_attendance as ra', 'ra.record_id', '=', 'records.id')
+                ->distinct()->count('ra.student_id');
 
             return $this->success('fetch records', [
                 'records' => $records->map(function ($record) {
@@ -186,8 +194,8 @@ class LegacyApiController extends Controller
 
                     return $payload;
                 })->all(),
-                'uniqueStudents' => $attendance->pluck('student_id')->unique()->count(),
-                'monthlyStudents' => $monthlyStudents,
+                'uniqueStudents' => $uniqueStudents,
+                'monthlyStudents' => $this->monthlyStudents($query, true),
             ]);
         }
 
@@ -721,8 +729,11 @@ class LegacyApiController extends Controller
             RecordImage::create(['record_id' => $record->id, 'file_path' => $path, 'created_at' => now()]);
         }
         $record->attendance()->delete();
-        foreach ($attendance as $row) {
-            RecordAttendance::create(['record_id' => $record->id, ...$row, 'created_at' => now()]);
+        $createdAt = now();
+        foreach (array_chunk($attendance, 100) as $chunk) {
+            RecordAttendance::insertAdaptively(array_map(static fn (array $row): array => [
+                'record_id' => $record->id, ...$row, 'created_at' => $createdAt,
+            ], $chunk));
         }
     }
 

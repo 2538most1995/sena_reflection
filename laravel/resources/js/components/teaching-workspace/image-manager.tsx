@@ -103,7 +103,7 @@ export function ImageManager({ images, busy, onUpload, onDelete, onReorder }: Pr
               )}
             >
               <div className="relative aspect-[4/3] overflow-hidden bg-muted">
-                <img src={appUrl(image.url)} alt={`รูปประกอบลำดับ ${index + 1}`} className="size-full object-cover" />
+                <img loading="lazy" decoding="async" src={appUrl(image.url)} alt={`รูปประกอบลำดับ ${index + 1}`} className="size-full object-cover" />
                 <span className="absolute left-2 top-2 grid size-7 place-items-center rounded-lg bg-slate-900/75 text-xs font-bold text-white backdrop-blur-xs">{index + 1}</span>
                 <span className="absolute right-2 top-2 grid size-7 cursor-grab place-items-center rounded-lg bg-white/90 text-slate-700 shadow-xs backdrop-blur-xs" aria-hidden="true">
                   <DotsSixVertical size={16} weight="bold" />

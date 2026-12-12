@@ -2,6 +2,9 @@
 
 namespace App\Providers;
 
+use App\Models\RecordAttendance;
+use App\Models\TeachingRecord;
+use App\Services\DashboardStatistics;
 use Illuminate\Cache\RateLimiting\Limit;
 use Illuminate\Foundation\DevCommands;
 use Illuminate\Http\Request;
@@ -23,6 +26,11 @@ class AppServiceProvider extends ServiceProvider
      */
     public function boot(): void
     {
+        foreach ([TeachingRecord::class, RecordAttendance::class] as $model) {
+            $model::saved(static fn () => DashboardStatistics::invalidateAfterCommit());
+            $model::deleted(static fn () => DashboardStatistics::invalidateAfterCommit());
+        }
+
         DevCommands::artisan('queue:work exports --queue=exports --tries=1 --timeout=1800 --sleep=1', 'exports');
 
         RateLimiter::for('login', fn (Request $request) => [

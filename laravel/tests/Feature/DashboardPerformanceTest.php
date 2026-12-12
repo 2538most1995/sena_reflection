@@ -19,6 +19,7 @@ class DashboardPerformanceTest extends TestCase
     {
         $this->assertSame('sqlite', DB::getDriverName());
         $this->assertSame(':memory:', DB::connection()->getDatabaseName());
+        config(['cache.dashboard_seconds' => 30]);
         $this->withoutVite();
         Http::preventStrayRequests();
         $this->travelTo(now()->setDate(2026, 11, 6)->startOfDay());
@@ -64,7 +65,12 @@ class DashboardPerformanceTest extends TestCase
         $measurements = [];
         foreach ([['teacher', $teacher, 2400], ['district', $district, 3000]] as [$role, $user, $count]) {
             $this->actingAs($user);
+            DB::enableQueryLog();
+            DB::flushQueryLog();
             $this->get(route('dashboard', ['year' => '2569', 'semester' => '2']))->assertOk();
+            $cold = DB::getQueryLog();
+            DB::disableQueryLog();
+            $this->assertLessThanOrEqual($role === 'teacher' ? 10 : 11, count($cold));
             $samples = [];
             for ($run = 0; $run < 7; $run++) {
                 DB::enableQueryLog();
@@ -77,13 +83,13 @@ class DashboardPerformanceTest extends TestCase
                 DB::disableQueryLog();
                 $samples[] = ['response_ms' => round($elapsed, 3), 'query_count' => count($queries), 'query_ms' => round(array_sum(array_column($queries, 'time')), 3), 'memory_delta_mb' => round((memory_get_usage(true) - $memory) / 1048576, 3), 'peak_memory_mb' => round(memory_get_peak_usage(true) / 1048576, 3), 'response_bytes' => strlen($response->getContent())];
                 $response->assertOk()->assertInertia(fn (Assert $page) => $page->component('dashboard')->has('records.data', 30)->where('records.total', $count)->where('records.last_page', (int) ceil($count / 30))->where('summary.record_count', $count)->where('summary.week_count', 60)->where('summary.total_students', $count * 20)->where('summary.total_present', $count * 5)->where('summary.unique_present_students', 5));
-                $this->assertLessThanOrEqual($role === 'teacher' ? 10 : 11, count($queries));
+                $this->assertLessThanOrEqual($role === 'teacher' ? 6 : 7, count($queries));
                 $this->assertLessThan(50000, strlen($response->getContent()));
             }
             $measurements[$role] = $samples;
             $plans[$role] = [];
-            foreach ($queries as $query) {
-                if (! str_contains($query['query'], 'visible_periods') && ! str_contains($query['query'], 'images_count')) {
+            foreach ($cold as $query) {
+                if (! str_contains($query['query'], 'visible_periods') && ! str_contains($query['query'], 'images_count') && ! str_contains($query['query'], 'record_attendance')) {
                     continue;
                 }
                 $plans[$role][] = ['query' => $query['query'], 'plan' => DB::select('EXPLAIN QUERY PLAN '.$query['query'], $query['bindings'])];

@@ -74,9 +74,10 @@ test.describe('Simplified teaching workflow with its own SQLite and private stor
     await page.goto('/records/create')
   })
 
-  test('dashboard offers one create-record button at desktop and mobile sizes and opens the editor without duplicate options requests', async ({ page }) => {
+  test('dashboard header offers one create-record button at desktop and mobile sizes and opens the editor without duplicate options requests', async ({ page }) => {
     await page.goto('/')
-    const create = page.locator('a[href="/records/create"]')
+    // Both navigation layouts and the empty state also link to creation.
+    const create = page.locator('header a[href="/records/create"]')
     await expect(create).toHaveCount(1)
     await expect(create).toBeVisible()
     await page.setViewportSize({ width: 390, height: 844 })
@@ -91,7 +92,7 @@ test.describe('Simplified teaching workflow with its own SQLite and private stor
     await expect(page).toHaveURL(/\/records\/create$/)
     await expect(page.getByRole('combobox', { name: 'สัปดาห์ *', exact: true })).toBeVisible()
     expect(requests).toEqual(['/records/create'])
-    await expect(page.locator('a[href="/records/create"]')).toHaveCount(0)
+    await expect(create).toHaveCount(0)
   })
 
   test('the subject picker accepts a typed name and optional code without history suggestions and keeps them after reload', async ({ page }) => {
@@ -426,7 +427,9 @@ test.describe('Simplified teaching workflow with its own SQLite and private stor
     await page.getByRole('link', { name: 'กลับรายการ', exact: true }).click()
     await expect.poll(() => new URL(page.url()).searchParams.get('week')).toBe('16')
     const filteredList = page.url()
-    await page.getByRole('link', { name: 'PDF สัปดาห์นี้', exact: true }).click()
+    const weeklyPrint = page.getByRole('link', { name: /^PDF( สัปดาห์นี้)?$/ }).and(page.getByTitle('พิมพ์ PDF สัปดาห์ที่ 16', { exact: true }))
+    await expect(weeklyPrint).toHaveAttribute('href', /scope=week.*week=16/)
+    await weeklyPrint.click()
     await expect(page).toHaveURL(/\/exports\/browser-print\?/)
     expect(page.context().pages()).toHaveLength(tabCount)
     await page.getByRole('link', { name: 'กลับรายการ', exact: true }).click()

@@ -352,6 +352,7 @@ class SemesterBackupService
                 }
             }
             DB::table('semester_backups')->where('id', $id)->update(['status' => 'archived', 'archived_at' => now(), 'updated_at' => now()]);
+            DashboardStatistics::invalidateAfterCommit();
 
             return $paused;
         }, 3);
@@ -448,6 +449,7 @@ class SemesterBackupService
                     }
                 }
                 DB::table('semester_backups')->where('id', $id)->update(['status' => 'restored', 'restored_at' => now(), 'updated_at' => now()]);
+                DashboardStatistics::invalidateAfterCommit();
             });
         } catch (Throwable $exception) {
             foreach ($written as $path) {

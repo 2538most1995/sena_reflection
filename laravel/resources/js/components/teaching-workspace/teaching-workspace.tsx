@@ -17,6 +17,7 @@ import { Switch } from '@/components/ui/switch'
 import { cn } from '@/lib/utils'
 import { actionAlert } from '@/lib/action-alert'
 import { draftRequestError, safeDraftResponseMessage, waitForBrowserDocument } from '@/lib/browser-document-review'
+import { imageBatches } from './image-batches'
 import { normalizeTeachingAttendance } from './review-state'
 import type { SharedProps } from '@/types'
 import { RecordReview, RecordSaveConfirmation, WorkspaceIssues, WorkspaceSummary, reviewIssues } from './record-review'
@@ -165,6 +166,22 @@ export function TeachingWorkspace({ mode, groups, subjects, tambonOptions, stude
   const payloadRef = useRef(payload)
   const draftRef = useRef(draft)
   const imagesRef = useRef(images)
+  const localPreviews = useRef(new Map<string, string>())
+  useEffect(() => {
+    const previews = localPreviews.current
+    return () => {
+      previews.forEach(url => URL.revokeObjectURL(url))
+      previews.clear()
+    }
+  }, [])
+  useEffect(() => {
+    for (const [id, url] of localPreviews.current) {
+      if (!images.some(image => image.id === id)) {
+        URL.revokeObjectURL(url)
+        localPreviews.current.delete(id)
+      }
+    }
+  }, [images])
   const changeVersionRef = useRef(0)
   const savedVersionRef = useRef(initialDraft ? 0 : -1)
   const savedFingerprintRef = useRef(initialDraft ? fingerprint(normalizeDraftPayload(initialDraft.payload, fallbackPayload), initialDraft.images || []) : fingerprint(normalizeDraftPayload(null, fallbackPayload), []))
@@ -630,28 +647,42 @@ export function TeachingWorkspace({ mode, groups, subjects, tambonOptions, stude
   }
 
   const uploadImages = async (levelCode: LevelCode, files: File[]) => {
-    if (!files.length) return
+    if (!files.length || imageBusy || conflicted.current || finalizingRef.current) return
     setImageBusy(true)
     setPageError(null)
     const alertId = actionAlert.loading('กำลังอัปโหลดภาพ', `กำลังเพิ่มภาพ ${files.length} รูปในฉบับร่าง`)
     let uploadedCount = 0
     try {
       await saveNow()
-      for (const file of files) {
+      const pending = imageBatches(files)
+      while (pending.length) {
+        const batch = pending.shift()!
         await enqueue(async () => {
+          if (conflicted.current) throw new DraftConflictError('กรุณาโหลดร่างล่าสุดก่อนเพิ่มรูป')
           const currentDraft = draftRef.current
           if (!currentDraft) throw new Error('ยังสร้างฉบับร่างไม่สำเร็จ')
           const body = new FormData()
           body.append('lock_version', String(currentDraft.lock_version))
           body.append('level_code', levelCode)
-          body.append('image', file)
+          if (batch.length === 1) body.append('image', batch[0])
+          else {
+            body.append('image_count', String(batch.length))
+            batch.forEach(file => body.append('images[]', file))
+          }
           const response = await fetch(`/teaching-drafts/${currentDraft.id}/images`, { method: 'POST', headers: { Accept: 'application/json', 'X-CSRF-TOKEN': csrfToken() }, body })
+          // Only retry explicit size rejections. A network failure could mean a committed upload.
+          if (response.status === 413 && batch.length > 1) {
+            pending.unshift(...batch.map(file => [file]))
+            return
+          }
           const envelope = await parseError(response)
           if (response.status === 409) { handleConflict(envelope); throw new Error(envelope.message || 'ร่างมีการแก้ไขจากอีกหน้าต่าง') }
-          const image = envelope.data?.image
+          const added = envelope.data?.images ?? (envelope.data?.image ? [envelope.data.image] : [])
           const lockVersion = envelope.data?.lock_version
-          if (!response.ok || !image || lockVersion === undefined) throw new Error(envelope.message || 'อัปโหลดรูปไม่สำเร็จ')
-          const nextImages = [...imagesRef.current, image].sort((a, b) => a.sort_order - b.sort_order)
+          if (!response.ok || added.length !== batch.length || lockVersion === undefined) throw new Error(envelope.message || 'อัปโหลดรูปไม่สำเร็จ')
+          uploadedCount += added.length
+          if (mounted.current) added.forEach((image, index) => localPreviews.current.set(image.id, URL.createObjectURL(batch[index])))
+          const nextImages = [...imagesRef.current, ...added].sort((a, b) => a.sort_order - b.sort_order)
           imagesRef.current = nextImages
           setImages(nextImages)
           const currentLevel = payloadRef.current.levels[levelCode]
@@ -668,7 +699,6 @@ export function TeachingWorkspace({ mode, groups, subjects, tambonOptions, stude
           setChangeVersion(changeVersionRef.current)
           setSaveState(wasClean ? 'saved' : 'idle')
         })
-        uploadedCount += 1
       }
       actionAlert.success('อัปโหลดภาพแล้ว', `เพิ่มภาพ ${uploadedCount} รูปในฉบับร่างเรียบร้อย`, alertId)
     } catch (error) {
@@ -902,7 +932,7 @@ export function TeachingWorkspace({ mode, groups, subjects, tambonOptions, stude
       <CardContent><fieldset id="workspace-scope" disabled={finalizing} className="grid min-w-0 scroll-mt-28 grid-cols-1 gap-4 sm:grid-cols-3">
         <FormField label="ปีการศึกษา (พ.ศ.) *"><NativeSelect data-workspace-field="scope.year" value={payload.scope.year} onChange={(event) => markChanged((current) => ({ ...current, scope: { ...current.scope, year: event.target.value } }))}>{!/^25\d{2}$/.test(payload.scope.year) && <option value={payload.scope.year} disabled>{payload.scope.year ? `${payload.scope.year} · ปีเดิมไม่ถูกต้อง กรุณาเลือกใหม่` : 'เลือกปีการศึกษา'}</option>}{Array.from({ length: 100 }, (_, index) => String(2500 + index)).map(year => <option key={year} value={year}>{year}</option>)}</NativeSelect></FormField>
         <FormField label="ภาคเรียน *"><NativeSelect data-workspace-field="scope.semester" value={payload.scope.semester} onChange={(event) => markChanged((current) => ({ ...current, scope: { ...current.scope, semester: event.target.value } }))}>{['1', '2', '3'].map((term) => <option key={term} value={term}>ภาคเรียน {term}</option>)}</NativeSelect></FormField>
-        <FormField label="สัปดาห์ *"><NativeSelect data-workspace-field="scope.week" value={payload.scope.week} onChange={(event) => markChanged((current) => ({ ...current, scope: { ...current.scope, week: event.target.value } }))}><option value="">เลือกสัปดาห์</option>{Array.from({ length: 20 }, (_, index) => index + 1).map((week) => <option key={week} value={week}>สัปดาห์ {week}</option>)}</NativeSelect></FormField>
+        <FormField label="สัปดาห์ *"><NativeSelect data-workspace-field="scope.week" value={payload.scope.week ?? ''} onChange={(event) => markChanged((current) => ({ ...current, scope: { ...current.scope, week: event.target.value } }))}><option value="">เลือกสัปดาห์</option>{Array.from({ length: 20 }, (_, index) => index + 1).map((week) => <option key={week} value={week}>สัปดาห์ {week}</option>)}</NativeSelect></FormField>
       </fieldset>
       <div className="mt-4 border-t pt-4">
         <div className="flex flex-col gap-2 sm:flex-row sm:items-center sm:justify-between">
@@ -1010,7 +1040,7 @@ export function TeachingWorkspace({ mode, groups, subjects, tambonOptions, stude
     <RecordSaveConfirmation open={confirmationOpen} onOpenChange={setConfirmationOpen} payload={payload} images={images} finalizing={finalizing} busy={imageBusy || Object.values(loadStates).some(state => state.loading) || saveState === 'conflict'} error={pageError} onConfirm={finalize} onReturnFocus={() => { if (confirmationOrigin.current?.isConnected) confirmationOrigin.current.focus({ preventScroll: true }) }} />
     {editorMode === 'review' ? <RecordReview payload={payload} previewLevel={previewLevel} previewUrl={previewUrl} previewing={previewing} previewStale={previewStale} previewFormat={previewFormats[previewLevel]} rendererUnavailable={rendererUnavailable} onBrowserPreview={() => previewPdf('browser')} onBrowserPreviewLoaded={browserPreviewLoaded} finalizing={finalizing} busy={imageBusy || Object.values(loadStates).some(state => state.loading) || saveState === 'conflict'} onBack={() => setEditorMode('edit')} onPreviewLevel={setPreviewLevel} onPreview={previewPdf} onEditDocument={editDocument} onSave={requestConfirmation} /> : <div className="grid grid-cols-[minmax(0,1fr)] items-start gap-4 pb-28 xl:grid-cols-[184px_minmax(0,1fr)] 2xl:grid-cols-[196px_minmax(0,1fr)_248px]">
       <aside className="surface-elevated rounded-2xl border border-border/85 bg-card p-3 xl:sticky xl:top-20"><p className="mb-2.5 px-1.5 text-[11px] font-semibold text-muted-foreground">เลือกระดับชั้น</p><WeeklyLevelNavigation activeLevel={activeLevel} levels={payload.levels} enabledLevelCodes={payload.enabled_level_codes ?? ['1', '2', '3']} onChange={setActiveLevel} /><Button type="button" size="sm" className="mt-3 w-full rounded-xl" disabled={finalizing || imageBusy || saveState === 'conflict'} onClick={requestConfirmation}><CheckCircle size={15} weight="bold" />บันทึก</Button></aside>
-      <Card className="min-w-0"><CardContent className="p-4 sm:p-5"><TeachingDetailsForm key={activeLevel} levelCode={activeLevel} value={payload.levels[activeLevel]} groups={availableGroups} subjects={availableSubjects} subjectsLoading={subjectsLoading || subjectOptionsContext !== optionsContext} subjectSource={subjectCatalog.source} subjectError={subjectCatalog.error} subjectTerm={subjectCatalog.term} subjectContext={optionsContext} loadState={loadStates[activeLevel]} images={images.filter((image) => image.level_code === activeLevel).sort((a, b) => a.sort_order - b.sort_order)} imageBusy={imageBusy} term={`${payload.scope.semester}/${payload.scope.year}`} sourceLabel={sourceLabel(loadStates[activeLevel].source)} onChange={(value) => editLevel(activeLevel, value)} onSelectGroup={(group) => loadStudents(activeLevel, group)} onUploadImages={(files) => uploadImages(activeLevel, files)} onDeleteImage={(image) => mutateImages('DELETE', activeLevel, image.id)} onReorderImages={(imageIds) => mutateImages('PATCH', activeLevel, undefined, imageIds)} onRefreshSubjects={() => void refreshSubjects(true)} /></CardContent></Card>
+      <Card className="min-w-0"><CardContent className="p-4 sm:p-5"><TeachingDetailsForm key={activeLevel} levelCode={activeLevel} value={payload.levels[activeLevel]} groups={availableGroups} subjects={availableSubjects} subjectsLoading={subjectsLoading || subjectOptionsContext !== optionsContext} subjectSource={subjectCatalog.source} subjectError={subjectCatalog.error} subjectTerm={subjectCatalog.term} subjectContext={optionsContext} loadState={loadStates[activeLevel]} images={images.filter((image) => image.level_code === activeLevel).sort((a, b) => a.sort_order - b.sort_order).map(image => ({ ...image, url: localPreviews.current.get(image.id) ?? image.url }))} imageBusy={imageBusy} term={`${payload.scope.semester}/${payload.scope.year}`} sourceLabel={sourceLabel(loadStates[activeLevel].source)} onChange={(value) => editLevel(activeLevel, value)} onSelectGroup={(group) => loadStudents(activeLevel, group)} onUploadImages={(files) => uploadImages(activeLevel, files)} onDeleteImage={(image) => mutateImages('DELETE', activeLevel, image.id)} onReorderImages={(imageIds) => mutateImages('PATCH', activeLevel, undefined, imageIds)} onRefreshSubjects={() => void refreshSubjects(true)} /></CardContent></Card>
       <aside className="surface-elevated grid gap-3.5 rounded-2xl border border-border/85 bg-card p-3.5 xl:col-span-2 2xl:sticky 2xl:top-20 2xl:col-span-1"><WorkspaceSummary payload={payload} images={images} activeLevel={activeLevel} onSelectLevel={setActiveLevel} /><div className="border-t border-border/75 pt-3.5"><Button type="button" className="w-full rounded-xl" disabled={finalizing || imageBusy || saveState === 'conflict'} onClick={requestConfirmation}><CheckCircle size={16} weight="bold" />บันทึก {totalSelectedLevels} ระดับ</Button><p className="mt-1.5 text-center text-[11px] leading-4 text-muted-foreground">{issues.length ? `ยังมี ${issues.length} จุดให้ตรวจ กดบันทึกเพื่อไปแก้ไข` : 'ข้อมูลพร้อมบันทึก'}</p><Button type="button" variant="outline" size="sm" className="mt-2.5 w-full rounded-xl" disabled={finalizing || imageBusy || saveState === 'conflict'} onClick={() => { setPreviewLevel(activeLevel); setEditorMode('review') }}><FilePdf size={15} weight="duotone" className="text-indigo-600 dark:text-indigo-400" />ดูตัวอย่าง PDF</Button></div></aside>
     </div>}
   </AppShell>

@@ -15,6 +15,8 @@ return [
     |
     */
 
+    'dashboard_seconds' => (int) env('DASHBOARD_CACHE_SECONDS', 30),
+
     'default' => env('CACHE_STORE', 'database'),
 
     /*

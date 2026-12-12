@@ -136,49 +136,71 @@ class DraftService
         return $this->owned($user, $owned->id)->load('images');
     }
 
-    public function uploadImage(User $user, TeachingDraft|string $draft, int $lockVersion, string $levelCode, UploadedFile $file): DraftImage
+    /**
+     * @param  list<UploadedFile>  $files
+     * @return array{TeachingDraft, list<DraftImage>}
+     */
+    public function uploadImages(User $user, TeachingDraft $draft, int $lockVersion, string $levelCode, array $files): array
     {
-        $storedPath = null;
+        abort_unless((string) $draft->user_id === (string) $user->id, 404);
+        $bytes = array_sum(array_map(static fn (UploadedFile $file): int => (int) $file->getSize(), $files));
+        abort_if($bytes > 5 * 1024 * 1024, 413, 'รูปในชุดนี้มีขนาดรวมเกิน 5 MB');
+
+        $directory = "teaching-drafts/{$user->id}/{$draft->id}";
+        $paths = [];
+        $rows = [];
         try {
-            return DB::transaction(function () use ($user, $draft, $lockVersion, $levelCode, $file, &$storedPath): DraftImage {
+            // Store once outside the row lock, including when a deadlock requires a retry.
+            foreach ($files as $file) {
+                $dimensions = getimagesize($file->getRealPath());
+                $extension = match ($dimensions['mime'] ?? null) {
+                    'image/jpeg' => 'jpg',
+                    'image/png' => 'png',
+                    'image/webp' => 'webp',
+                    default => throw ValidationException::withMessages(['image' => 'ไม่สามารถอ่านไฟล์รูปภาพได้']),
+                };
+                $name = Str::uuid().'.'.$extension;
+                $paths[] = $directory.'/'.$name;
+                $path = $file->storeAs($directory, $name, 'local');
+                if ($path === false) {
+                    throw ValidationException::withMessages(['image' => 'จัดเก็บรูปไม่สำเร็จ กรุณาลองใหม่']);
+                }
+                $rows[] = [
+                    'id' => (string) Str::uuid7(),
+                    'teaching_draft_id' => $draft->id,
+                    'level_code' => $levelCode,
+                    'storage_disk' => 'local',
+                    'storage_path' => $path,
+                    'original_name' => mb_substr($file->getClientOriginalName(), 0, 255),
+                    'mime_type' => $dimensions['mime'],
+                    'width' => $dimensions[0],
+                    'height' => $dimensions[1],
+                    'size_bytes' => $file->getSize(),
+                ];
+            }
+
+            return DB::transaction(function () use ($user, $draft, $lockVersion, $levelCode, $rows): array {
                 $owned = $this->lockOwned($user, $draft, $lockVersion);
-                if ($owned->images()->where('level_code', $levelCode)->count() >= 4) {
+                $existing = $owned->images()->where('level_code', $levelCode)->pluck('sort_order', 'id');
+                if ($existing->count() + count($rows) > 4) {
                     throw ValidationException::withMessages(['image' => 'แต่ละระดับเก็บรูปในร่างได้ไม่เกิน 4 รูป']);
                 }
 
-                $extension = strtolower($file->guessExtension() ?: $file->extension() ?: 'jpg');
-                $storedPath = $file->storeAs(
-                    "teaching-drafts/{$user->id}/{$owned->id}",
-                    (string) Str::uuid().'.'.$extension,
-                    'local',
-                );
-                $dimensions = @getimagesize($file->getRealPath()) ?: [0, 0];
-                $image = $owned->images()->create([
-                    'level_code' => $levelCode,
-                    'storage_disk' => 'local',
-                    'storage_path' => $storedPath,
-                    'original_name' => mb_substr($file->getClientOriginalName(), 0, 255),
-                    'mime_type' => (string) $file->getMimeType(),
-                    'width' => (int) $dimensions[0],
-                    'height' => (int) $dimensions[1],
-                    'size_bytes' => (int) $file->getSize(),
-                    'sort_order' => (int) $owned->images()->where('level_code', $levelCode)->max('sort_order') + 1,
-                ]);
+                $order = (int) $existing->max();
+                $now = now();
+                foreach ($rows as $index => $row) {
+                    $rows[$index] += ['sort_order' => ++$order, 'created_at' => $now, 'updated_at' => $now];
+                }
+                DraftImage::query()->insert($rows);
                 $payload = $owned->payload;
-                $payload['levels'][$levelCode] ??= [];
-                $payload['levels'][$levelCode]['image_ids'] = array_values(array_unique([
-                    ...($payload['levels'][$levelCode]['image_ids'] ?? []),
-                    $image->id,
-                ]));
+                $payload['levels'][$levelCode]['image_ids'] = [...$existing->keys()->all(), ...array_column($rows, 'id')];
                 $owned->payload = $payload;
                 $this->touchLockedDraft($owned);
 
-                return $image;
+                return [$owned, array_map(static fn (array $row): DraftImage => (new DraftImage)->newFromBuilder($row), $rows)];
             }, 3);
         } catch (\Throwable $exception) {
-            if ($storedPath) {
-                Storage::disk('local')->delete($storedPath);
-            }
+            Storage::disk('local')->delete($paths);
             throw $exception;
         }
     }
@@ -253,6 +275,7 @@ class DraftService
             ->where('status', 'active')
             ->when(! empty($filters['year']), fn ($query) => $query->where('year', $filters['year']))
             ->when(! empty($filters['semester']), fn ($query) => $query->where('semester', $filters['semester']))
+            ->select(['id', 'lock_version', 'last_saved_at', 'payload', 'tambon', 'source_record_id'])
             ->with('images:id,teaching_draft_id,level_code')
             ->latest('last_saved_at')
             ->limit($limit)

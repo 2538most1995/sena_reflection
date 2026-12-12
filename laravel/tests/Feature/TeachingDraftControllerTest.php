@@ -295,6 +295,47 @@ class TeachingDraftControllerTest extends TestCase
         $this->actingAs($district)->getJson(route('teaching-drafts.show', $draftId))->assertNotFound();
     }
 
+    public function test_batch_upload_is_ordered_private_and_atomic_on_conflict_or_invalid_input(): void
+    {
+        Storage::fake('local');
+        $owner = $this->createTeacher('batch-owner', 't1');
+        $other = $this->createTeacher('batch-other', 't1');
+        $id = $this->actingAs($owner)->postJson(route('teaching-drafts.store'), ['payload' => $this->draftPayload()])->json('data.draft.id');
+        $url = route('teaching-drafts.images.store', $id);
+        $makeBatch = static fn (int $version, int $count): array => [
+            'level_code' => '1', 'lock_version' => $version, 'image_count' => $count,
+            'images' => array_map(static fn (int $i) => UploadedFile::fake()->image("photo$i.jpg", 320, 240), range(1, $count)),
+        ];
+        $invalid = $makeBatch(1, 2);
+        $invalid['images'][1] = UploadedFile::fake()->create('broken.jpg', 8, 'text/plain');
+        $this->postJson($url, $invalid)->assertUnprocessable();
+        $oversized = $makeBatch(1, 2);
+        foreach ($oversized['images'] as $file) {
+            $file->size(3000);
+        }
+        $this->postJson($url, $oversized)->assertStatus(413);
+        $this->postJson($url, [...$makeBatch(1, 2), 'image_count' => 3])->assertUnprocessable();
+        $this->postJson($url, [...$makeBatch(1, 2), 'image' => UploadedFile::fake()->image('mixed.jpg', 320, 240)])->assertUnprocessable();
+        $this->actingAs($other)->postJson($url, $makeBatch(1, 2))->assertNotFound();
+        $this->assertSame([], Storage::disk('local')->allFiles());
+
+        $images = $this->actingAs($owner)->postJson($url, $makeBatch(1, 4))
+            ->assertCreated()->assertJsonPath('data.lock_version', 2)->assertJsonCount(4, 'data.images')
+            ->assertJsonMissingPath('data.images.0.storage_path')->json('data.images');
+        $this->assertSame(['photo1.jpg', 'photo2.jpg', 'photo3.jpg', 'photo4.jpg'], array_column($images, 'original_name'));
+        $this->assertSame([1, 2, 3, 4], array_column($images, 'sort_order'));
+        $this->postJson($url, $makeBatch(1, 2))->assertConflict();
+        $this->postJson($url, $makeBatch(2, 2))->assertUnprocessable();
+        $this->assertCount(4, Storage::disk('local')->allFiles());
+        $this->assertDatabaseCount('draft_images', 4);
+        $draft = TeachingDraft::findOrFail($id);
+        $this->assertSame(2, $draft->lock_version);
+        $this->assertSame(array_column($images, 'id'), $draft->payload['levels']['1']['image_ids']);
+        $this->get($images[0]['url'])->assertOk();
+        $otherId = $this->postJson(route('teaching-drafts.store'), ['payload' => $this->draftPayload()])->json('data.draft.id');
+        $this->getJson(route('teaching-drafts.images.show', [$otherId, $images[0]['id']]))->assertNotFound();
+    }
+
     public function test_uploads_reorders_and_deletes_private_draft_images_with_version_updates(): void
     {
         Storage::fake('local');

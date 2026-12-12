@@ -1,0 +1,1128 @@
+{
+  "mysqlbefore": {
+    "fixture_records": 100800,
+    "fixture_attendance": 504000,
+    "database": "MySQL 8.0.40",
+    "measurements": {
+      "teacher": [
+        {
+          "response_ms": 469.289,
+          "query_count": 10,
+          "query_ms": 421.93,
+          "times": [
+            0.43,
+            0.4,
+            57.28,
+            263.75,
+            66.04,
+            0.11,
+            15.86,
+            14.84,
+            3.13,
+            0.09
+          ],
+          "cpu_ms": 20.854,
+          "memory_delta_mb": 4.58,
+          "peak_memory_mb": 5.362,
+          "response_bytes": 20499
+        },
+        {
+          "response_ms": 420.928,
+          "query_count": 10,
+          "query_ms": 413.12,
+          "times": [
+            0.34,
+            0.05,
+            49.05,
+            262.18,
+            67.16,
+            0.11,
+            15.73,
+            14.73,
+            3.68,
+            0.09
+          ],
+          "cpu_ms": 8.049,
+          "memory_delta_mb": 0.01,
+          "peak_memory_mb": 1.841,
+          "response_bytes": 20499
+        },
+        {
+          "response_ms": 414.429,
+          "query_count": 10,
+          "query_ms": 406.78,
+          "times": [
+            0.37,
+            0.05,
+            47.6,
+            259.13,
+            64.84,
+            0.1,
+            16.05,
+            15.01,
+            3.55,
+            0.08
+          ],
+          "cpu_ms": 7.886,
+          "memory_delta_mb": 0.001,
+          "peak_memory_mb": 1.841,
+          "response_bytes": 20499
+        },
+        {
+          "response_ms": 421.244,
+          "query_count": 10,
+          "query_ms": 412.99,
+          "times": [
+            0.3,
+            0.06,
+            46.89,
+            257.26,
+            72.94,
+            0.13,
+            16.25,
+            15.54,
+            3.48,
+            0.14
+          ],
+          "cpu_ms": 8.589,
+          "memory_delta_mb": 0.001,
+          "peak_memory_mb": 1.841,
+          "response_bytes": 20499
+        },
+        {
+          "response_ms": 415.465,
+          "query_count": 10,
+          "query_ms": 407.71,
+          "times": [
+            0.35,
+            0.05,
+            51.05,
+            255.78,
+            66.67,
+            0.09,
+            15.84,
+            14.48,
+            3.33,
+            0.07
+          ],
+          "cpu_ms": 8.032,
+          "memory_delta_mb": 0.001,
+          "peak_memory_mb": 1.841,
+          "response_bytes": 20499
+        },
+        {
+          "response_ms": 409.243,
+          "query_count": 10,
+          "query_ms": 401.55,
+          "times": [
+            0.32,
+            0.05,
+            46.4,
+            256.66,
+            64.16,
+            0.1,
+            15.63,
+            14.54,
+            3.6,
+            0.09
+          ],
+          "cpu_ms": 7.961,
+          "memory_delta_mb": 0.001,
+          "peak_memory_mb": 1.841,
+          "response_bytes": 20499
+        },
+        {
+          "response_ms": 410.625,
+          "query_count": 10,
+          "query_ms": 402.95,
+          "times": [
+            0.33,
+            0.07,
+            46.2,
+            256.58,
+            65.37,
+            0.1,
+            15.65,
+            14.97,
+            3.59,
+            0.09
+          ],
+          "cpu_ms": 7.953,
+          "memory_delta_mb": 0.001,
+          "peak_memory_mb": 1.841,
+          "response_bytes": 20499
+        },
+        {
+          "response_ms": 411.636,
+          "query_count": 10,
+          "query_ms": 404.11,
+          "times": [
+            0.31,
+            0.05,
+            46.55,
+            257.62,
+            65.2,
+            0.08,
+            15.76,
+            14.86,
+            3.61,
+            0.07
+          ],
+          "cpu_ms": 7.752,
+          "memory_delta_mb": 0.001,
+          "peak_memory_mb": 1.841,
+          "response_bytes": 20499
+        }
+      ],
+      "district": [
+        {
+          "response_ms": 418.325,
+          "query_count": 11,
+          "query_ms": 410.25,
+          "times": [
+            0.42,
+            0.09,
+            56.03,
+            247.82,
+            75.46,
+            0.11,
+            13.15,
+            0.1,
+            13.67,
+            3.32,
+            0.08
+          ],
+          "cpu_ms": 8.385,
+          "memory_delta_mb": -0.003,
+          "peak_memory_mb": 1.846,
+          "response_bytes": 20778
+        },
+        {
+          "response_ms": 411.279,
+          "query_count": 11,
+          "query_ms": 403.46,
+          "times": [
+            0.32,
+            0.05,
+            51.58,
+            241.76,
+            79.12,
+            0.13,
+            13.45,
+            0.06,
+            13.93,
+            2.99,
+            0.07
+          ],
+          "cpu_ms": 8.064,
+          "memory_delta_mb": 0.01,
+          "peak_memory_mb": 1.846,
+          "response_bytes": 20778
+        },
+        {
+          "response_ms": 407.499,
+          "query_count": 11,
+          "query_ms": 399.79,
+          "times": [
+            0.32,
+            0.05,
+            51.93,
+            240.73,
+            75.6,
+            0.1,
+            13.48,
+            0.05,
+            14.01,
+            3.44,
+            0.08
+          ],
+          "cpu_ms": 7.959,
+          "memory_delta_mb": 0.001,
+          "peak_memory_mb": 1.846,
+          "response_bytes": 20778
+        },
+        {
+          "response_ms": 419.556,
+          "query_count": 11,
+          "query_ms": 411.28,
+          "times": [
+            0.32,
+            0.05,
+            51.66,
+            244.21,
+            82.88,
+            0.14,
+            13.81,
+            0.12,
+            14.33,
+            3.63,
+            0.13
+          ],
+          "cpu_ms": 8.602,
+          "memory_delta_mb": 0.001,
+          "peak_memory_mb": 1.846,
+          "response_bytes": 20778
+        },
+        {
+          "response_ms": 413.64,
+          "query_count": 11,
+          "query_ms": 405.82,
+          "times": [
+            0.39,
+            0.07,
+            55.28,
+            242.28,
+            76.34,
+            0.1,
+            13.59,
+            0.06,
+            14.23,
+            3.39,
+            0.09
+          ],
+          "cpu_ms": 8.097,
+          "memory_delta_mb": 0.001,
+          "peak_memory_mb": 1.846,
+          "response_bytes": 20778
+        },
+        {
+          "response_ms": 408.742,
+          "query_count": 11,
+          "query_ms": 401.05,
+          "times": [
+            0.32,
+            0.05,
+            51.2,
+            242.81,
+            75.25,
+            0.09,
+            13.4,
+            0.09,
+            13.83,
+            3.93,
+            0.08
+          ],
+          "cpu_ms": 7.939,
+          "memory_delta_mb": 0.001,
+          "peak_memory_mb": 1.846,
+          "response_bytes": 20778
+        },
+        {
+          "response_ms": 409.052,
+          "query_count": 11,
+          "query_ms": 401.25,
+          "times": [
+            0.3,
+            0.04,
+            51.34,
+            241.01,
+            77.33,
+            0.09,
+            13.52,
+            0.05,
+            14.24,
+            3.25,
+            0.08
+          ],
+          "cpu_ms": 7.958,
+          "memory_delta_mb": 0.001,
+          "peak_memory_mb": 1.846,
+          "response_bytes": 20778
+        },
+        {
+          "response_ms": 412.134,
+          "query_count": 11,
+          "query_ms": 404.28,
+          "times": [
+            0.32,
+            0.06,
+            53.22,
+            242.47,
+            76.52,
+            0.11,
+            13.66,
+            0.08,
+            13.81,
+            3.94,
+            0.09
+          ],
+          "cpu_ms": 8.134,
+          "memory_delta_mb": 0.001,
+          "peak_memory_mb": 1.846,
+          "response_bytes": 20778
+        }
+      ]
+    },
+    "plans": {
+      "teacher": [
+        {
+          "query": "select COALESCE(SUM(record_count), 0) AS record_count, COUNT(*) AS week_count, COALESCE(SUM(total_students), 0) AS total_students, COALESCE(SUM(total_present), 0) AS total_present from (select `year`, `semester`, `week`, COUNT(*) AS record_count, SUM(total) AS total_students, SUM(present) AS total_present from `records` where `tambon` = ? and `year` = ? and `semester` = ? group by `year`, `semester`, `week`) as `visible_periods` limit 1",
+          "plan": [
+            {
+              "EXPLAIN": "-> Limit: 1 row(s)  (cost=10721..10721 rows=1) (actual time=48.2..48.2 rows=1 loops=1)\n    -> Aggregate: sum(visible_periods.total_present), sum(visible_periods.total_students), sum(visible_periods.record_count), count(0)  (cost=10721..10721 rows=1) (actual time=48.2..48.2 rows=1 loops=1)\n        -> Table scan on visible_periods  (cost=10705..10709 rows=119) (actual time=48.2..48.2 rows=60 loops=1)\n            -> Materialize  (cost=10705..10705 rows=119) (actual time=47.9..47.9 rows=60 loops=1)\n                -> Group aggregate: count(0), sum(records.total), sum(records.present)  (cost=10693 rows=119) (actual time=0.964..47.9 rows=60 loops=1)\n                    -> Index lookup on records using idx_records_scope_week (tambon='performance-own', year='2569', semester='2')  (cost=5696 rows=49973) (actual time=0.0473..44.6 rows=67200 loops=1)\n"
+            }
+          ]
+        },
+        {
+          "query": "select count(distinct TRIM(student_id)) as `aggregate` from `record_attendance` where `record_id` in (select `id` from `records` where `tambon` = ? and `year` = ? and `semester` = ?) and `present` = ? and TRIM(student_id) <> ''",
+          "plan": [
+            {
+              "EXPLAIN": "-> Aggregate: count(distinct trim(record_attendance.student_id))  (cost=70844 rows=1) (actual time=354..354 rows=1 loops=1)\n    -> Nested loop inner join  (cost=68333 rows=25109) (actual time=0.014..311 rows=336000 loops=1)\n        -> Filter: ((record_attendance.present = 1) and (trim(record_attendance.student_id) <> ''))  (cost=50756 rows=50220) (actual time=0.0103..92.1 rows=504000 loops=1)\n            -> Table scan on record_attendance  (cost=50756 rows=502195) (actual time=0.00946..57.4 rows=504000 loops=1)\n        -> Filter: ((records.tambon = 'performance-own') and (records.`year` = '2569') and (records.semester = '2'))  (cost=0.25 rows=0.5) (actual time=339e-6..369e-6 rows=0.667 loops=504000)\n            -> Single-row index lookup on records using PRIMARY (id=record_attendance.record_id)  (cost=0.25 rows=1) (actual time=186e-6..202e-6 rows=1 loops=504000)\n"
+            }
+          ]
+        },
+        {
+          "query": "select `id`, `weekly_submission_id`, `tambon`, `week`, `date`, `level`, `semester`, `year`, `subject`, `subject_code`, `class_group_code`, `class_name`, `total`, `present`, `created_by`, `created_at`, (select count(*) from `record_images` where `records`.`id` = `record_images`.`record_id`) as `images_count` from `records` where `tambon` = ? and `year` = ? and `semester` = ? order by `date` desc, `created_at` desc limit 30 offset 0",
+          "plan": [
+            {
+              "EXPLAIN": "-> Limit: 30 row(s)  (cost=5696 rows=30) (actual time=71.5..71.5 rows=30 loops=1)\n    -> Sort: records.`date` DESC, records.created_at DESC, limit input to 30 row(s) per chunk  (cost=5696 rows=49973) (actual time=71.5..71.5 rows=30 loops=1)\n        -> Index lookup on records using idx_records_scope_week (tambon='performance-own', year='2569', semester='2')  (cost=5696 rows=49973) (actual time=0.0582..60.3 rows=67200 loops=1)\n-> Select #2 (subquery in projection; dependent)\n    -> Aggregate: count(0)  (cost=0.842 rows=1) (actual time=0.00137..0.00139 rows=1 loops=30)\n        -> Covering index lookup on record_images using record_images_record_id_index (record_id=records.id)  (cost=0.742 rows=1) (actual time=0.00105..0.00122 rows=1 loops=30)\n"
+            }
+          ]
+        }
+      ],
+      "district": [
+        {
+          "query": "select COALESCE(SUM(record_count), 0) AS record_count, COUNT(*) AS week_count, COALESCE(SUM(total_students), 0) AS total_students, COALESCE(SUM(total_present), 0) AS total_present from (select `year`, `semester`, `week`, COUNT(*) AS record_count, SUM(total) AS total_students, SUM(present) AS total_present from `records` where `year` = ? and `semester` = ? group by `year`, `semester`, `week`) as `visible_periods` limit 1",
+          "plan": [
+            {
+              "EXPLAIN": "-> Limit: 1 row(s)  (cost=10721..10721 rows=1) (actual time=58.6..58.6 rows=1 loops=1)\n    -> Aggregate: sum(visible_periods.total_present), sum(visible_periods.total_students), sum(visible_periods.record_count), count(0)  (cost=10721..10721 rows=1) (actual time=58.6..58.6 rows=1 loops=1)\n        -> Table scan on visible_periods  (cost=10705..10709 rows=119) (actual time=58.6..58.6 rows=60 loops=1)\n            -> Materialize  (cost=10705..10705 rows=119) (actual time=58.6..58.6 rows=60 loops=1)\n                -> Group aggregate: count(0), sum(records.total), sum(records.present)  (cost=10693 rows=119) (actual time=1.32..58.6 rows=60 loops=1)\n                    -> Index lookup on records using idx_records_period_date (year='2569', semester='2')  (cost=5696 rows=49973) (actual time=0.0548..54.4 rows=84000 loops=1)\n"
+            }
+          ]
+        },
+        {
+          "query": "select count(distinct TRIM(student_id)) as `aggregate` from `record_attendance` where `record_id` in (select `id` from `records` where `year` = ? and `semester` = ?) and `present` = ? and TRIM(student_id) <> ''",
+          "plan": [
+            {
+              "EXPLAIN": "-> Aggregate: count(distinct trim(record_attendance.student_id))  (cost=70844 rows=1) (actual time=344..344 rows=1 loops=1)\n    -> Nested loop inner join  (cost=68333 rows=25109) (actual time=0.0133..289 rows=420000 loops=1)\n        -> Filter: ((record_attendance.present = 1) and (trim(record_attendance.student_id) <> ''))  (cost=50756 rows=50220) (actual time=0.00983..93.1 rows=504000 loops=1)\n            -> Table scan on record_attendance  (cost=50756 rows=502195) (actual time=0.00917..58.4 rows=504000 loops=1)\n        -> Filter: ((records.`year` = '2569') and (records.semester = '2'))  (cost=0.25 rows=0.5) (actual time=283e-6..320e-6 rows=0.833 loops=504000)\n            -> Single-row index lookup on records using PRIMARY (id=record_attendance.record_id)  (cost=0.25 rows=1) (actual time=180e-6..196e-6 rows=1 loops=504000)\n"
+            }
+          ]
+        },
+        {
+          "query": "select `id`, `weekly_submission_id`, `tambon`, `week`, `date`, `level`, `semester`, `year`, `subject`, `subject_code`, `class_group_code`, `class_name`, `total`, `present`, `created_by`, `created_at`, (select count(*) from `record_images` where `records`.`id` = `record_images`.`record_id`) as `images_count` from `records` where `year` = ? and `semester` = ? order by `date` desc, `created_at` desc limit 30 offset 0",
+          "plan": [
+            {
+              "EXPLAIN": "-> Limit: 30 row(s)  (cost=5696 rows=30) (actual time=81.4..81.4 rows=30 loops=1)\n    -> Sort: records.`date` DESC, records.created_at DESC, limit input to 30 row(s) per chunk  (cost=5696 rows=49973) (actual time=81.4..81.4 rows=30 loops=1)\n        -> Index lookup on records using idx_records_period_date (year='2569', semester='2')  (cost=5696 rows=49973) (actual time=0.054..67.7 rows=84000 loops=1)\n-> Select #2 (subquery in projection; dependent)\n    -> Aggregate: count(0)  (cost=0.842 rows=1) (actual time=0.00143..0.00144 rows=1 loops=30)\n        -> Covering index lookup on record_images using record_images_record_id_index (record_id=records.id)  (cost=0.742 rows=1) (actual time=0.00108..0.00126 rows=1 loops=30)\n"
+            }
+          ]
+        }
+      ]
+    }
+  },
+  "mysqlafter": {
+    "fixture_records": 100800,
+    "fixture_attendance": 504000,
+    "database": "MySQL 8.0.40",
+    "measurements": {
+      "teacher": [
+        {
+          "response_ms": 334.895,
+          "query_count": 10,
+          "query_ms": 309.66,
+          "times": [
+            0.46,
+            0.41,
+            16.25,
+            14.62,
+            57.57,
+            212.86,
+            4.05,
+            0.08,
+            3.25,
+            0.11
+          ],
+          "cpu_ms": 21.371,
+          "memory_delta_mb": 4.832,
+          "peak_memory_mb": 5.602,
+          "response_bytes": 20499
+        },
+        {
+          "response_ms": 268.723,
+          "query_count": 10,
+          "query_ms": 261.02,
+          "times": [
+            0.33,
+            0.06,
+            15.95,
+            14.94,
+            49.01,
+            173.59,
+            3.86,
+            0.07,
+            3.12,
+            0.09
+          ],
+          "cpu_ms": 7.921,
+          "memory_delta_mb": 0.014,
+          "peak_memory_mb": 1.833,
+          "response_bytes": 20499
+        },
+        {
+          "response_ms": 265.556,
+          "query_count": 10,
+          "query_ms": 257.84,
+          "times": [
+            0.32,
+            0.06,
+            15.97,
+            15.01,
+            47.67,
+            171.75,
+            3.88,
+            0.06,
+            3.05,
+            0.07
+          ],
+          "cpu_ms": 7.934,
+          "memory_delta_mb": 0.005,
+          "peak_memory_mb": 1.832,
+          "response_bytes": 20499
+        },
+        {
+          "response_ms": 14.338,
+          "query_count": 6,
+          "query_ms": 7.24,
+          "times": [
+            0.36,
+            0.07,
+            3.92,
+            0.09,
+            2.7,
+            0.1
+          ],
+          "cpu_ms": 7.174,
+          "memory_delta_mb": -0.001,
+          "peak_memory_mb": 1.827,
+          "response_bytes": 20499
+        },
+        {
+          "response_ms": 14.54,
+          "query_count": 6,
+          "query_ms": 7.27,
+          "times": [
+            0.31,
+            0.05,
+            3.75,
+            0.05,
+            3.01,
+            0.1
+          ],
+          "cpu_ms": 7.308,
+          "memory_delta_mb": 0.001,
+          "peak_memory_mb": 1.826,
+          "response_bytes": 20499
+        },
+        {
+          "response_ms": 14.275,
+          "query_count": 6,
+          "query_ms": 7.34,
+          "times": [
+            0.35,
+            0.09,
+            3.98,
+            0.06,
+            2.79,
+            0.07
+          ],
+          "cpu_ms": 7.043,
+          "memory_delta_mb": 0.001,
+          "peak_memory_mb": 1.826,
+          "response_bytes": 20499
+        },
+        {
+          "response_ms": 13.225,
+          "query_count": 6,
+          "query_ms": 6.65,
+          "times": [
+            0.29,
+            0.05,
+            3.79,
+            0.04,
+            2.42,
+            0.06
+          ],
+          "cpu_ms": 6.689,
+          "memory_delta_mb": 0.001,
+          "peak_memory_mb": 1.826,
+          "response_bytes": 20499
+        },
+        {
+          "response_ms": 13.004,
+          "query_count": 6,
+          "query_ms": 6.52,
+          "times": [
+            0.24,
+            0.04,
+            3.72,
+            0.04,
+            2.43,
+            0.05
+          ],
+          "cpu_ms": 6.576,
+          "memory_delta_mb": 0.001,
+          "peak_memory_mb": 1.826,
+          "response_bytes": 20499
+        }
+      ],
+      "district": [
+        {
+          "response_ms": 311.929,
+          "query_count": 11,
+          "query_ms": 304.07,
+          "times": [
+            0.31,
+            0.06,
+            13.43,
+            13.71,
+            54.26,
+            218.62,
+            0.35,
+            0.05,
+            0.05,
+            3.15,
+            0.08
+          ],
+          "cpu_ms": 8.069,
+          "memory_delta_mb": 0.004,
+          "peak_memory_mb": 1.835,
+          "response_bytes": 20778
+        },
+        {
+          "response_ms": 309.41,
+          "query_count": 11,
+          "query_ms": 301.42,
+          "times": [
+            0.31,
+            0.06,
+            13.3,
+            13.77,
+            52.65,
+            217.64,
+            0.39,
+            0.06,
+            0.08,
+            3.04,
+            0.12
+          ],
+          "cpu_ms": 8.222,
+          "memory_delta_mb": 0.014,
+          "peak_memory_mb": 1.835,
+          "response_bytes": 20778
+        },
+        {
+          "response_ms": 309.824,
+          "query_count": 11,
+          "query_ms": 301.95,
+          "times": [
+            0.36,
+            0.07,
+            13.86,
+            14.53,
+            57.82,
+            211.58,
+            0.35,
+            0.06,
+            0.05,
+            3.19,
+            0.08
+          ],
+          "cpu_ms": 8.109,
+          "memory_delta_mb": 0.005,
+          "peak_memory_mb": 1.835,
+          "response_bytes": 20778
+        },
+        {
+          "response_ms": 9.738,
+          "query_count": 7,
+          "query_ms": 3.03,
+          "times": [
+            0.3,
+            0.05,
+            0.2,
+            0.03,
+            0.04,
+            2.35,
+            0.06
+          ],
+          "cpu_ms": 6.801,
+          "memory_delta_mb": -0.002,
+          "peak_memory_mb": 1.829,
+          "response_bytes": 20778
+        },
+        {
+          "response_ms": 9.632,
+          "query_count": 7,
+          "query_ms": 3.03,
+          "times": [
+            0.28,
+            0.04,
+            0.21,
+            0.04,
+            0.04,
+            2.36,
+            0.06
+          ],
+          "cpu_ms": 6.706,
+          "memory_delta_mb": 0.001,
+          "peak_memory_mb": 1.829,
+          "response_bytes": 20778
+        },
+        {
+          "response_ms": 9.494,
+          "query_count": 7,
+          "query_ms": 2.9,
+          "times": [
+            0.23,
+            0.04,
+            0.19,
+            0.03,
+            0.05,
+            2.31,
+            0.05
+          ],
+          "cpu_ms": 6.678,
+          "memory_delta_mb": 0.001,
+          "peak_memory_mb": 1.829,
+          "response_bytes": 20778
+        },
+        {
+          "response_ms": 9.405,
+          "query_count": 7,
+          "query_ms": 2.88,
+          "times": [
+            0.24,
+            0.04,
+            0.19,
+            0.03,
+            0.04,
+            2.29,
+            0.05
+          ],
+          "cpu_ms": 6.613,
+          "memory_delta_mb": 0.001,
+          "peak_memory_mb": 1.829,
+          "response_bytes": 20778
+        },
+        {
+          "response_ms": 9.564,
+          "query_count": 7,
+          "query_ms": 2.96,
+          "times": [
+            0.22,
+            0.04,
+            0.2,
+            0.05,
+            0.05,
+            2.34,
+            0.06
+          ],
+          "cpu_ms": 6.703,
+          "memory_delta_mb": 0.001,
+          "peak_memory_mb": 1.829,
+          "response_bytes": 20778
+        }
+      ]
+    },
+    "plans": {
+      "teacher": [
+        {
+          "query": "select COALESCE(SUM(record_count), 0) AS record_count, COUNT(*) AS week_count, COALESCE(SUM(total_students), 0) AS total_students, COALESCE(SUM(total_present), 0) AS total_present from (select `year`, `semester`, `week`, COUNT(*) AS record_count, SUM(total) AS total_students, SUM(present) AS total_present from `records` where `tambon` = ? and `year` = ? and `semester` = ? group by `year`, `semester`, `week`) as `visible_periods` limit 1",
+          "plan": [
+            {
+              "EXPLAIN": "-> Limit: 1 row(s)  (cost=10728..10728 rows=1) (actual time=48.1..48.1 rows=1 loops=1)\n    -> Aggregate: sum(visible_periods.total_present), sum(visible_periods.total_students), sum(visible_periods.record_count), count(0)  (cost=10728..10728 rows=1) (actual time=48.1..48.1 rows=1 loops=1)\n        -> Table scan on visible_periods  (cost=10713..10717 rows=113) (actual time=48.1..48.1 rows=60 loops=1)\n            -> Materialize  (cost=10713..10713 rows=113) (actual time=48.1..48.1 rows=60 loops=1)\n                -> Group aggregate: count(0), sum(records.total), sum(records.present)  (cost=10702 rows=113) (actual time=1.12..48.1 rows=60 loops=1)\n                    -> Index lookup on records using idx_records_scope_week (tambon='performance-own', year='2569', semester='2')  (cost=5700 rows=50018) (actual time=0.0594..44.8 rows=67200 loops=1)\n"
+            }
+          ]
+        },
+        {
+          "query": "select count(distinct TRIM(ra.student_id)) as `aggregate` from `records` inner join `record_attendance` as `ra` on `ra`.`record_id` = `records`.`id` where `tambon` = ? and `year` = ? and `semester` = ? and `ra`.`present` = ? and TRIM(ra.student_id) <> ''",
+          "plan": [
+            {
+              "EXPLAIN": "-> Aggregate: count(distinct trim(ra.student_id))  (cost=69608 rows=1) (actual time=197..197 rows=1 loops=1)\n    -> Nested loop inner join  (cost=44644 rows=249643) (actual time=0.0495..154 rows=336000 loops=1)\n        -> Covering index lookup on records using idx_records_tambon_period_date (tambon='performance-own', year='2569', semester='2')  (cost=5393 rows=50018) (actual time=0.0448..15.4 rows=67200 loops=1)\n        -> Filter: (trim(ra.student_id) <> '')  (cost=0.286 rows=4.99) (actual time=914e-6..0.00186 rows=5 loops=67200)\n            -> Covering index lookup on ra using idx_attendance_record_present_student (record_id=records.id, present=1)  (cost=0.286 rows=4.99) (actual time=831e-6..0.00154 rows=5 loops=67200)\n"
+            }
+          ]
+        },
+        {
+          "query": "select `id`, `weekly_submission_id`, `tambon`, `week`, `date`, `level`, `semester`, `year`, `subject`, `subject_code`, `class_group_code`, `class_name`, `total`, `present`, `created_by`, `created_at`, (select count(*) from `record_images` where `records`.`id` = `record_images`.`record_id`) as `images_count` from `records` where `tambon` = ? and `year` = ? and `semester` = ? order by `date` desc, `created_at` desc limit 30 offset 0",
+          "plan": [
+            {
+              "EXPLAIN": "-> Limit: 30 row(s)  (cost=1600 rows=30) (actual time=3.56..3.56 rows=30 loops=1)\n    -> Index range scan on records using idx_records_recent_by_term over (year = '2569' AND semester = '2') (reverse), with index condition: ((records.tambon = 'performance-own') and (records.`year` = '2569') and (records.semester = '2'))  (cost=1600 rows=50018) (actual time=3.56..3.56 rows=30 loops=1)\n-> Select #2 (subquery in projection; dependent)\n    -> Aggregate: count(0)  (cost=0.816 rows=1) (actual time=0.0011..0.00112 rows=1 loops=30)\n        -> Covering index lookup on record_images using idx_record_images_record_id (record_id=records.id)  (cost=0.716 rows=1) (actual time=800e-6..969e-6 rows=1 loops=30)\n"
+            }
+          ]
+        }
+      ],
+      "district": [
+        {
+          "query": "select COALESCE(SUM(record_count), 0) AS record_count, COUNT(*) AS week_count, COALESCE(SUM(total_students), 0) AS total_students, COALESCE(SUM(total_present), 0) AS total_present from (select `year`, `semester`, `week`, COUNT(*) AS record_count, SUM(total) AS total_students, SUM(present) AS total_present from `records` where `year` = ? and `semester` = ? group by `year`, `semester`, `week`) as `visible_periods` limit 1",
+          "plan": [
+            {
+              "EXPLAIN": "-> Limit: 1 row(s)  (cost=10728..10728 rows=1) (actual time=53.5..53.5 rows=1 loops=1)\n    -> Aggregate: sum(visible_periods.total_present), sum(visible_periods.total_students), sum(visible_periods.record_count), count(0)  (cost=10728..10728 rows=1) (actual time=53.5..53.5 rows=1 loops=1)\n        -> Table scan on visible_periods  (cost=10713..10717 rows=113) (actual time=53.5..53.5 rows=60 loops=1)\n            -> Materialize  (cost=10713..10713 rows=113) (actual time=53.5..53.5 rows=60 loops=1)\n                -> Group aggregate: count(0), sum(records.total), sum(records.present)  (cost=10702 rows=113) (actual time=1.31..53.5 rows=60 loops=1)\n                    -> Index lookup on records using idx_records_period_date (year='2569', semester='2')  (cost=5700 rows=50018) (actual time=0.0535..49.4 rows=84000 loops=1)\n"
+            }
+          ]
+        },
+        {
+          "query": "select count(distinct TRIM(ra.student_id)) as `aggregate` from `records` inner join `record_attendance` as `ra` on `ra`.`record_id` = `records`.`id` where `year` = ? and `semester` = ? and `ra`.`present` = ? and TRIM(ra.student_id) <> ''",
+          "plan": [
+            {
+              "EXPLAIN": "-> Aggregate: count(distinct trim(ra.student_id))  (cost=69483 rows=1) (actual time=242..242 rows=1 loops=1)\n    -> Nested loop inner join  (cost=44519 rows=249643) (actual time=0.0336..188 rows=420000 loops=1)\n        -> Covering index lookup on records using idx_records_period_date (year='2569', semester='2')  (cost=5268 rows=50018) (actual time=0.0292..13 rows=84000 loops=1)\n        -> Filter: (trim(ra.student_id) <> '')  (cost=0.286 rows=4.99) (actual time=945e-6..0.00189 rows=5 loops=84000)\n            -> Covering index lookup on ra using idx_attendance_record_present_student (record_id=records.id, present=1)  (cost=0.286 rows=4.99) (actual time=861e-6..0.00157 rows=5 loops=84000)\n"
+            }
+          ]
+        },
+        {
+          "query": "select `id`, `weekly_submission_id`, `tambon`, `week`, `date`, `level`, `semester`, `year`, `subject`, `subject_code`, `class_group_code`, `class_name`, `total`, `present`, `created_by`, `created_at`, (select count(*) from `record_images` where `records`.`id` = `record_images`.`record_id`) as `images_count` from `records` where `year` = ? and `semester` = ? order by `date` desc, `created_at` desc limit 30 offset 0",
+          "plan": [
+            {
+              "EXPLAIN": "-> Limit: 30 row(s)  (cost=5700 rows=30) (actual time=0.0652..0.0706 rows=30 loops=1)\n    -> Index range scan on records using idx_records_recent_by_term over (year = '2569' AND semester = '2') (reverse), with index condition: ((records.`year` = '2569') and (records.semester = '2'))  (cost=5700 rows=50018) (actual time=0.0649..0.0694 rows=30 loops=1)\n-> Select #2 (subquery in projection; dependent)\n    -> Aggregate: count(0)  (cost=0.821 rows=1) (actual time=0.00106..0.00108 rows=1 loops=30)\n        -> Covering index lookup on record_images using idx_record_images_record_id (record_id=records.id)  (cost=0.721 rows=1) (actual time=770e-6..932e-6 rows=1 loops=30)\n"
+            }
+          ]
+        }
+      ]
+    }
+  },
+  "apimysqlbefore": {
+    "fixture_records": 12000,
+    "fixture_attendance": 60000,
+    "database": "MySQL",
+    "measurements": {
+      "legacy": [
+        {
+          "response_ms": 595.890916,
+          "query_count": 3,
+          "query_ms": 59.480000000000004,
+          "peak_memory_mb": 63.89271545410156
+        },
+        {
+          "response_ms": 575.308333,
+          "query_count": 3,
+          "query_ms": 53.379999999999995,
+          "peak_memory_mb": 61.56864929199219
+        },
+        {
+          "response_ms": 559.418125,
+          "query_count": 3,
+          "query_ms": 51.55,
+          "peak_memory_mb": 61.56829071044922
+        },
+        {
+          "response_ms": 557.400625,
+          "query_count": 3,
+          "query_ms": 52.04,
+          "peak_memory_mb": 61.5670166015625
+        },
+        {
+          "response_ms": 555.89875,
+          "query_count": 3,
+          "query_ms": 52.519999999999996,
+          "peak_memory_mb": 61.5670166015625
+        },
+        {
+          "response_ms": 576.677458,
+          "query_count": 3,
+          "query_ms": 65.89,
+          "peak_memory_mb": 61.5670166015625
+        }
+      ],
+      "upload2": [
+        {
+          "response_ms": 33.285208,
+          "query_count": 14,
+          "query_ms": 6.560000000000001,
+          "cpu_ms": 15.02,
+          "peak_memory_mb": 3.6205062866210938
+        },
+        {
+          "response_ms": 14.893,
+          "query_count": 14,
+          "query_ms": 4.52,
+          "cpu_ms": 9.013,
+          "peak_memory_mb": 1.4020156860351562
+        },
+        {
+          "response_ms": 15.157208,
+          "query_count": 14,
+          "query_ms": 4.359999999999999,
+          "cpu_ms": 8.78,
+          "peak_memory_mb": 1.4017105102539062
+        },
+        {
+          "response_ms": 15.911625,
+          "query_count": 14,
+          "query_ms": 4.4799999999999995,
+          "cpu_ms": 8.891,
+          "peak_memory_mb": 1.4017105102539062
+        },
+        {
+          "response_ms": 16.974917,
+          "query_count": 14,
+          "query_ms": 4.75,
+          "cpu_ms": 8.808,
+          "peak_memory_mb": 1.4017105102539062
+        },
+        {
+          "response_ms": 15.355625,
+          "query_count": 14,
+          "query_ms": 4.34,
+          "cpu_ms": 8.86,
+          "peak_memory_mb": 1.4023208618164062
+        },
+        {
+          "response_ms": 14.77175,
+          "query_count": 14,
+          "query_ms": 4.33,
+          "cpu_ms": 8.85,
+          "peak_memory_mb": 1.4017105102539062
+        },
+        {
+          "response_ms": 14.706958,
+          "query_count": 14,
+          "query_ms": 4.35,
+          "cpu_ms": 8.873,
+          "peak_memory_mb": 1.4017105102539062
+        }
+      ],
+      "upload4": [
+        {
+          "response_ms": 30.955416,
+          "query_count": 28,
+          "query_ms": 8.79,
+          "cpu_ms": 17.671,
+          "peak_memory_mb": 1.6666641235351562
+        },
+        {
+          "response_ms": 34.676584,
+          "query_count": 28,
+          "query_ms": 10.059999999999997,
+          "cpu_ms": 19.152,
+          "peak_memory_mb": 1.6666641235351562
+        },
+        {
+          "response_ms": 29.044625,
+          "query_count": 28,
+          "query_ms": 8.729999999999999,
+          "cpu_ms": 17.48,
+          "peak_memory_mb": 1.6678848266601562
+        },
+        {
+          "response_ms": 29.918917,
+          "query_count": 28,
+          "query_ms": 8.739999999999998,
+          "cpu_ms": 17.203,
+          "peak_memory_mb": 1.6666641235351562
+        },
+        {
+          "response_ms": 29.6735,
+          "query_count": 28,
+          "query_ms": 8.55,
+          "cpu_ms": 17.351,
+          "peak_memory_mb": 1.6666641235351562
+        },
+        {
+          "response_ms": 29.732708,
+          "query_count": 28,
+          "query_ms": 9,
+          "cpu_ms": 17.221,
+          "peak_memory_mb": 1.6666641235351562
+        },
+        {
+          "response_ms": 29.5415,
+          "query_count": 28,
+          "query_ms": 8.669999999999998,
+          "cpu_ms": 17.613,
+          "peak_memory_mb": 1.6666641235351562
+        },
+        {
+          "response_ms": 30.6925,
+          "query_count": 28,
+          "query_ms": 8.91,
+          "cpu_ms": 17.816,
+          "peak_memory_mb": 1.6666641235351562
+        }
+      ]
+    },
+    "plans": {
+      "district": []
+    }
+  },
+  "apimysqlafter": {
+    "fixture_records": 12000,
+    "fixture_attendance": 60000,
+    "database": "MySQL",
+    "measurements": {
+      "legacy": [
+        {
+          "response_ms": 82.195167,
+          "query_count": 4,
+          "query_ms": 60.41,
+          "peak_memory_mb": 2.1881637573242188
+        },
+        {
+          "response_ms": 54.728583,
+          "query_count": 4,
+          "query_ms": 53.410000000000004,
+          "peak_memory_mb": 0.1026611328125
+        },
+        {
+          "response_ms": 54.291084,
+          "query_count": 4,
+          "query_ms": 53.06999999999999,
+          "peak_memory_mb": 0.1026611328125
+        },
+        {
+          "response_ms": 54.505042,
+          "query_count": 4,
+          "query_ms": 53.35,
+          "peak_memory_mb": 0.1026611328125
+        },
+        {
+          "response_ms": 54.007417,
+          "query_count": 4,
+          "query_ms": 52.89,
+          "peak_memory_mb": 0.1026611328125
+        },
+        {
+          "response_ms": 53.676167,
+          "query_count": 4,
+          "query_ms": 52.56,
+          "peak_memory_mb": 0.1026611328125
+        }
+      ],
+      "upload2": [
+        {
+          "response_ms": 27.413084,
+          "query_count": 5,
+          "query_ms": 5.34,
+          "cpu_ms": 11.25,
+          "peak_memory_mb": 3.7921905517578125
+        },
+        {
+          "response_ms": 7.2615,
+          "query_count": 5,
+          "query_ms": 2,
+          "cpu_ms": 4.771,
+          "peak_memory_mb": 1.2770767211914062
+        },
+        {
+          "response_ms": 7.232125,
+          "query_count": 5,
+          "query_ms": 1.96,
+          "cpu_ms": 4.596,
+          "peak_memory_mb": 1.2770767211914062
+        },
+        {
+          "response_ms": 9.757667,
+          "query_count": 5,
+          "query_ms": 2.45,
+          "cpu_ms": 4.566,
+          "peak_memory_mb": 1.2770767211914062
+        },
+        {
+          "response_ms": 7.41975,
+          "query_count": 5,
+          "query_ms": 1.94,
+          "cpu_ms": 4.596,
+          "peak_memory_mb": 1.2770767211914062
+        },
+        {
+          "response_ms": 7.246084,
+          "query_count": 5,
+          "query_ms": 1.9300000000000002,
+          "cpu_ms": 4.484,
+          "peak_memory_mb": 1.2770767211914062
+        },
+        {
+          "response_ms": 6.896875,
+          "query_count": 5,
+          "query_ms": 1.98,
+          "cpu_ms": 4.468,
+          "peak_memory_mb": 1.2770767211914062
+        },
+        {
+          "response_ms": 7.999875,
+          "query_count": 5,
+          "query_ms": 1.92,
+          "cpu_ms": 4.582,
+          "peak_memory_mb": 1.2770767211914062
+        }
+      ],
+      "upload4": [
+        {
+          "response_ms": 8.448,
+          "query_count": 5,
+          "query_ms": 1.9100000000000001,
+          "cpu_ms": 4.872,
+          "peak_memory_mb": 1.2822647094726562
+        },
+        {
+          "response_ms": 8.108041,
+          "query_count": 5,
+          "query_ms": 1.9,
+          "cpu_ms": 4.839,
+          "peak_memory_mb": 1.2828750610351562
+        },
+        {
+          "response_ms": 8.272458,
+          "query_count": 5,
+          "query_ms": 2.2800000000000002,
+          "cpu_ms": 4.915,
+          "peak_memory_mb": 1.2822647094726562
+        },
+        {
+          "response_ms": 8.118458,
+          "query_count": 5,
+          "query_ms": 2,
+          "cpu_ms": 4.909,
+          "peak_memory_mb": 1.2822647094726562
+        },
+        {
+          "response_ms": 8.800125,
+          "query_count": 5,
+          "query_ms": 1.9500000000000002,
+          "cpu_ms": 4.852,
+          "peak_memory_mb": 1.2822647094726562
+        },
+        {
+          "response_ms": 8.196458,
+          "query_count": 5,
+          "query_ms": 1.94,
+          "cpu_ms": 4.909,
+          "peak_memory_mb": 1.2822647094726562
+        },
+        {
+          "response_ms": 8.117417,
+          "query_count": 5,
+          "query_ms": 1.9300000000000002,
+          "cpu_ms": 4.971,
+          "peak_memory_mb": 1.2822647094726562
+        },
+        {
+          "response_ms": 8.680458,
+          "query_count": 5,
+          "query_ms": 1.9100000000000001,
+          "cpu_ms": 4.826,
+          "peak_memory_mb": 1.2822647094726562
+        }
+      ]
+    },
+    "plans": {
+      "district": []
+    }
+  },
+  "legacy_semantic_equality": true,
+  "browser": {
+    "fixture": "Chrome loopback Vite SQLite, single observation per page",
+    "dashboard_mobile": {
+      "ttfb_ms": 16,
+      "load_ms": 534.8,
+      "lcp_ms": 572,
+      "cls": 0
+    },
+    "create_desktop": {
+      "ttfb_ms": 13.4,
+      "load_ms": 543.6,
+      "lcp_ms": 720
+    },
+    "four_jpegs": {
+      "requests": 1,
+      "status": 201,
+      "resource_duration_ms": 38.3
+    }
+  }
+}

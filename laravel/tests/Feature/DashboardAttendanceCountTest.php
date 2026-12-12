@@ -6,7 +6,9 @@ use App\Models\RecordAttendance;
 use App\Models\Tambon;
 use App\Models\TeachingRecord;
 use App\Models\User;
+use App\Services\ActiveAcademicTermService;
 use Illuminate\Foundation\Testing\RefreshDatabase;
+use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Hash;
 use Inertia\Testing\AssertableInertia as Assert;
 use Tests\TestCase;
@@ -27,7 +29,7 @@ class DashboardAttendanceCountTest extends TestCase
 
     private function record(string $id, array $attributes = []): TeachingRecord
     {
-        $active = app(\App\Services\ActiveAcademicTermService::class)->resolve();
+        $active = app(ActiveAcademicTermService::class)->resolve();
 
         return TeachingRecord::create([
             'id' => $id, 'tambon' => 'own', 'year' => $active['year'], 'semester' => $active['semester'], 'week' => 1,
@@ -73,7 +75,7 @@ class DashboardAttendanceCountTest extends TestCase
 
     public function test_count_respects_all_filters_and_tambon_users_cannot_expand_scope(): void
     {
-        $active = app(\App\Services\ActiveAcademicTermService::class)->resolve();
+        $active = app(ActiveAcademicTermService::class)->resolve();
         $otherSemester = $active['semester'] === '1' ? '2' : '1';
 
         $this->attendance($this->record('match'), '0001');
@@ -98,6 +100,32 @@ class DashboardAttendanceCountTest extends TestCase
         $this->actingAs($this->teacher)->get(route('dashboard'))->assertOk()
             ->assertInertia(fn (Assert $page) => $page->component('dashboard')
                 ->has('records.data', 30)->where('summary.unique_present_students', 31));
+    }
+
+    public function test_cached_summary_is_scoped_and_invalidated_after_changes(): void
+    {
+        config(['cache.dashboard_seconds' => 30]);
+        $first = $this->record('first');
+        $other = $this->record('elsewhere', ['tambon' => 'other']);
+        $this->attendance($first, '001');
+        $this->attendance($other, '002');
+        $district = User::create(['id' => 'admin', 'name' => 'Admin', 'username' => 'admin', 'password' => 'test-only', 'role' => 'district']);
+        $this->assertCountFor($this->teacher, 1);
+        $this->assertCountFor($district, 2);
+        DB::enableQueryLog();
+        DB::flushQueryLog();
+        $this->assertCountFor($this->teacher, 1);
+        $this->assertStringNotContainsString('record_attendance', implode(' ', array_column(DB::getQueryLog(), 'query')));
+        DB::disableQueryLog();
+
+        DB::transaction(fn () => $this->attendance($first, '003'));
+        $this->assertCountFor($this->teacher, 2);
+        $this->assertCountFor($district, 3);
+        $first->update(['week' => 7]);
+        $this->assertCountFor($this->teacher, 0, ['week' => 1]);
+        $first->delete();
+        $this->assertCountFor($this->teacher, 0);
+        $this->assertCountFor($district, 1);
     }
 
     public function test_empty_or_absent_only_attendance_returns_zero(): void

@@ -17,29 +17,30 @@ class DraftImageController extends Controller
     public function store(UploadDraftImageRequest $request, TeachingDraft $teachingDraft, DraftService $drafts): JsonResponse
     {
         $validated = $request->validated();
-        $image = $drafts->uploadImage(
+        $batch = isset($validated['images']);
+        [$draft, $images] = $drafts->uploadImages(
             $request->user(),
             $teachingDraft,
             (int) $validated['lock_version'],
             $validated['level_code'],
-            $request->file('image'),
+            $batch ? $validated['images'] : [$validated['image']],
         );
-        $draft = $drafts->owned($request->user(), $teachingDraft);
 
         return response()->json([
             'message' => 'อัปโหลดรูปแล้ว',
             'data' => [
-                'image' => $drafts->imageResource($image),
+                ...($batch ? ['images' => array_map($drafts->imageResource(...), $images)] : ['image' => $drafts->imageResource($images[0])]),
                 'lock_version' => $draft->lock_version,
                 'last_saved_at' => $draft->last_saved_at?->toISOString(),
             ],
         ], 201);
     }
 
-    public function show(Request $request, TeachingDraft $teachingDraft, DraftImage $draftImage, DraftService $drafts): BinaryFileResponse
+    public function show(Request $request, TeachingDraft $teachingDraft, DraftImage $draftImage): BinaryFileResponse
     {
-        $draft = $drafts->owned($request->user(), $teachingDraft);
-        $image = $draft->images()->whereKey($draftImage->id)->firstOrFail();
+        abort_unless((string) $teachingDraft->user_id === (string) $request->user()->id
+            && $draftImage->teaching_draft_id === $teachingDraft->id, 404);
+        $image = $draftImage;
 
         return response()->file(Storage::disk($image->storage_disk)->path($image->storage_path), [
             'Content-Type' => $image->mime_type,
