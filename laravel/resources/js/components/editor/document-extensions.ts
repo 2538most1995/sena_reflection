@@ -5,6 +5,7 @@ import { Decoration, DecorationSet, type EditorView } from '@tiptap/pm/view'
 import type { Node as ProseMirrorNode } from '@tiptap/pm/model'
 import interact from 'interactjs'
 import type { DocumentObject } from '@/lib/document-model'
+import type { SignatureImagePlacement } from '@/lib/document-signatures'
 import type { IndentTarget } from '../../lib/document-indent'
 
 declare module '@tiptap/core' {
@@ -407,6 +408,7 @@ export const RecordSignature = Node.create({
     src: { default: null, rendered: false },
     imageWidth: { default: null, rendered: false },
     imageHeight: { default: null, rendered: false },
+    imagePlacement: { default: null, rendered: false },
   } },
   parseHTML: () => [{ tag: 'div[data-record-node="signature"]', contentElement: '.record-signature-box' }],
   renderHTML({ node, HTMLAttributes }) {
@@ -426,6 +428,9 @@ export const RecordSignature = Node.create({
       const imageFrame = document.createElement('div')
       imageFrame.className = 'record-signature-image-frame'
       imageFrame.contentEditable = 'false'
+      const imageSpace = document.createElement('div')
+      imageSpace.contentEditable = 'false'
+      imageSpace.setAttribute('aria-hidden', 'true')
       const image = document.createElement('img')
       image.className = 'record-signature-image'
       image.contentEditable = 'false'
@@ -447,12 +452,15 @@ export const RecordSignature = Node.create({
       let offsetX = 0, offsetY = 0, originalY = 0, scale = 1
       let interaction: { stop: () => void } | null = null
       let resize: { pointerId: number; clientX: number; clientY: number; zoom: number; width: number; height: number } | null = null
+      let imageMove: { pointerId: number; clientX: number; clientY: number; dx: number; dy: number; left: number; top: number; width: number; height: number; canvas: HTMLElement } | null = null
       box.append(handle, contentDOM)
       dom.append(box)
       const renderImageSize = (width: number, height: number) => {
         image.width = width
         image.height = height
         imageFrame.style.width = `${width}px`
+        imageFrame.style.setProperty('--signature-image-width', `${width}px`)
+        imageFrame.style.setProperty('--signature-image-height', `${height}px`)
         image.style.aspectRatio = `${width} / ${height}`
       }
       const restoreImageSize = () => renderImageSize(Number(currentNode.attrs.imageWidth) || 144, Number(currentNode.attrs.imageHeight) || 44)
@@ -464,8 +472,38 @@ export const RecordSignature = Node.create({
         if (resizeHandle.hasPointerCapture(pointerId)) resizeHandle.releasePointerCapture(pointerId)
         restoreImageSize()
       }
+      const stopImageMove = () => {
+        if (!imageMove) return
+        const { pointerId } = imageMove
+        imageMove = null
+        imageFrame.style.transform = ''
+        dom.classList.remove('is-moving-image')
+        imageFrame.classList.remove('is-moving')
+        if (image.hasPointerCapture(pointerId)) image.releasePointerCapture(pointerId)
+      }
+      const placeImage = (placement: SignatureImagePlacement | null) => {
+        if (!placement) {
+          imageSpace.remove()
+          if (imageFrame.parentElement !== box) box.insertBefore(imageFrame, contentDOM)
+          return
+        }
+        imageSpace.style.height = `${placement.space}px`
+        if (imageSpace.parentElement !== box) box.insertBefore(imageSpace, contentDOM)
+        imageFrame.style.setProperty('--signature-image-page', String(placement.page - 1))
+        imageFrame.style.setProperty('--signature-image-x', `${placement.x}px`)
+        imageFrame.style.setProperty('--signature-image-y', `${placement.y}px`)
+        const attach = () => {
+          // Node views can be initialized before their editor is mounted on the canvas.
+          if (currentNode.attrs.imagePlacement !== placement || !currentNode.attrs.signatureEnabled) return
+          const layer = dom.closest('[data-document-canvas]')?.querySelector('[data-signature-layer]')
+          if (layer && imageFrame.parentElement !== layer) layer.append(imageFrame)
+        }
+        attach()
+        if (!imageFrame.closest('[data-signature-layer]')) queueMicrotask(attach)
+      }
       const update = (next: ProseMirrorNode) => {
         if (next.type.name !== 'recordSignature') return false
+        if (imageMove && (next.attrs.src !== currentNode.attrs.src || !next.attrs.signatureEnabled || next.attrs.imagePlacement !== currentNode.attrs.imagePlacement)) stopImageMove()
         if (resize && (next.attrs.src !== currentNode.attrs.src || !next.attrs.signatureEnabled ||
           next.attrs.imageWidth !== currentNode.attrs.imageWidth || next.attrs.imageHeight !== currentNode.attrs.imageHeight)) stopResize()
         currentNode = next
@@ -483,8 +521,10 @@ export const RecordSignature = Node.create({
         if (next.attrs.signatureEnabled && next.attrs.src) {
           if (!resize) restoreImageSize()
           if (image.getAttribute('src') !== next.attrs.src) image.src = next.attrs.src
-          if (!imageFrame.parentElement) box.insertBefore(imageFrame, contentDOM)
+          imageFrame.dataset.signatureIndex = String(next.attrs.index)
+          placeImage(next.attrs.imagePlacement)
         } else {
+          imageSpace.remove()
           imageFrame.remove()
           image.removeAttribute('src')
         }
@@ -494,23 +534,82 @@ export const RecordSignature = Node.create({
         return true
       }
       update(node)
+      const commitImage = (attrs: { imageWidth?: number; imageHeight?: number; imagePlacement?: SignatureImagePlacement }) => {
+        const position = getPos()
+        if (!editor.isEditable || editor.view.composing || typeof position !== 'number') return
+        editor.view.dispatch(closeHistory(editor.state.tr)
+          .setNodeMarkup(position, undefined, { ...currentNode.attrs, ...attrs })
+          .setMeta('documentGestureBoundary', true))
+        editor.view.dispatch(closeHistory(editor.state.tr).setMeta('addToHistory', false))
+      }
+      image.title = 'ลากรูปเพื่อวางหน้าข้อความ'
+      image.addEventListener('pointerdown', event => {
+        if (!event.isPrimary || event.button !== 0 || resize || !editor.isEditable || editor.view.composing) return
+        const canvas = dom.closest<HTMLElement>('[data-document-canvas]')
+        if (!canvas) return
+        const rect = imageFrame.getBoundingClientRect()
+        const page = canvas.getBoundingClientRect()
+        const scale = page.width / Number(canvas.dataset.pageWidth)
+        if (!scale) return
+        event.preventDefault()
+        imageMove = {
+          pointerId: event.pointerId, clientX: event.clientX, clientY: event.clientY,
+          dx: event.clientX - rect.left, dy: event.clientY - rect.top,
+          left: (rect.left - page.left) / scale, top: (rect.top - page.top) / scale,
+          width: rect.width / scale, height: rect.height / scale, canvas,
+        }
+        image.setPointerCapture(event.pointerId)
+        dom.classList.add('is-moving-image')
+        imageFrame.classList.add('is-moving')
+      })
+      const imagePositionAt = (event: PointerEvent, start: NonNullable<typeof imageMove>) => {
+        const { canvas, width, height } = start
+        const bounds = canvas.getBoundingClientRect()
+        const pageWidth = Number(canvas.dataset.pageWidth)
+        const pageHeight = Number(canvas.dataset.pageHeight)
+        const stride = pageHeight + Number(canvas.dataset.pageGap)
+        const scale = bounds.width / pageWidth
+        const maxPage = Math.min(1000, Math.max(1, canvas.querySelectorAll('.document-page').length))
+        const top = (event.clientY - start.dy - bounds.top) / scale
+        const page = Math.max(1, Math.min(maxPage, Math.floor(top / stride) + 1))
+        const x = Math.max(0, Math.min(pageWidth - width, (event.clientX - start.dx - bounds.left) / scale))
+        const y = Math.max(0, Math.min(pageHeight - height, top - (page - 1) * stride))
+        return { page, x, y, top: y + (page - 1) * stride }
+      }
+      image.addEventListener('pointermove', event => {
+        if (imageMove?.pointerId !== event.pointerId) return
+        const { x, top } = imagePositionAt(event, imageMove)
+        imageFrame.style.transform = `translate(${x - imageMove.left}px,${top - imageMove.top}px)`
+      })
+      image.addEventListener('pointerup', event => {
+        if (imageMove?.pointerId !== event.pointerId) return
+        const { page, x, y, top } = imagePositionAt(event, imageMove)
+        const moved = Math.hypot(event.clientX - imageMove.clientX, event.clientY - imageMove.clientY) >= 2
+          && Math.hypot(x - imageMove.left, top - imageMove.top) >= 1
+        const previous = currentNode.attrs.imagePlacement as SignatureImagePlacement | null
+        const space = previous?.space ?? imageMove.height + 2
+        const size = previous ? {} : { imageWidth: Math.max(1, Math.round(imageMove.width)), imageHeight: Math.max(1, Math.round(imageMove.height)) }
+        stopImageMove()
+        if (moved) commitImage({ ...size, imagePlacement: { page, x: Math.round(x * 100) / 100, y: Math.round(y * 100) / 100, space: Math.min(242, space) } })
+      })
+      image.addEventListener('pointercancel', stopImageMove)
+      image.addEventListener('lostpointercapture', stopImageMove)
+      const cancelImageMove = (event: KeyboardEvent) => {
+        if (event.key === 'Escape' && imageMove) { event.preventDefault(); stopImageMove() }
+      }
+      window.addEventListener('keydown', cancelImageMove)
+      window.addEventListener('blur', stopImageMove)
       const dimensionsAtScale = (width: number, height: number, factor: number) => {
         const padding = getComputedStyle(box)
-        const available = box.clientWidth - parseFloat(padding.paddingLeft) - parseFloat(padding.paddingRight)
+        const available = currentNode.attrs.imagePlacement ? signatureImageMaxWidth : box.clientWidth - parseFloat(padding.paddingLeft) - parseFloat(padding.paddingRight)
         const maximum = Math.min(Math.floor(available) / width, signatureImageMaxWidth / width, signatureImageMaxHeight / height)
         const minimum = Math.min(1, maximum, 24 / Math.max(width, height))
         const ratio = Math.max(minimum, Math.min(maximum, factor))
         return { width: Math.max(1, Math.round(width * ratio)), height: Math.max(1, Math.round(height * ratio)) }
       }
       const commitImageSize = (width: number, height: number) => {
-        const position = getPos()
-        if (!editor.isEditable || editor.view.composing || typeof position !== 'number') return
         if (width === Number(image.getAttribute('width')) && height === Number(image.getAttribute('height'))) return
-        const transaction = closeHistory(editor.state.tr)
-          .setNodeMarkup(position, undefined, { ...currentNode.attrs, imageWidth: width, imageHeight: height })
-          .setMeta('documentGestureBoundary', true)
-        editor.view.dispatch(transaction)
-        editor.view.dispatch(closeHistory(editor.state.tr).setMeta('addToHistory', false))
+        commitImage({ imageWidth: width, imageHeight: height })
       }
       resizeHandle.addEventListener('pointerdown', event => {
         if (resize || !event.isPrimary || event.button !== 0 || !editor.isEditable || editor.view.composing) return
@@ -524,11 +623,11 @@ export const RecordSignature = Node.create({
         imageFrame.classList.add('is-resizing')
       })
       const sizeAtPointer = (event: PointerEvent, start: NonNullable<typeof resize>) => {
-        // The image stays centered, so its right edge moves by half the change in width.
-        const halfWidth = start.width / 2
+        // In-flow images grow from their center; floating images grow from the corner opposite the handle.
+        const edgeWidth = currentNode.attrs.imagePlacement ? start.width : start.width / 2
         const dx = (event.clientX - start.clientX) / start.zoom
         const dy = (event.clientY - start.clientY) / start.zoom
-        const factor = 1 + (dx * halfWidth + dy * start.height) / (halfWidth ** 2 + start.height ** 2)
+        const factor = 1 + (dx * edgeWidth + dy * start.height) / (edgeWidth ** 2 + start.height ** 2)
         return dimensionsAtScale(start.width, start.height, factor)
       }
       resizeHandle.addEventListener('pointermove', event => {
@@ -652,7 +751,15 @@ export const RecordSignature = Node.create({
         deselectNode: () => dom.classList.remove('ProseMirror-selectednode'),
         stopEvent: event => event.target instanceof Element && (imageFrame.contains(event.target) || handle.contains(event.target)),
         ignoreMutation: mutation => mutation.type !== 'selection' && !contentDOM.contains(mutation.target),
-        destroy: () => { stopResize(); finish(false); draggable.unset() },
+        destroy: () => {
+          stopResize()
+          stopImageMove()
+          window.removeEventListener('keydown', cancelImageMove)
+          window.removeEventListener('blur', stopImageMove)
+          imageFrame.remove()
+          finish(false)
+          draggable.unset()
+        },
       }
     }
   },

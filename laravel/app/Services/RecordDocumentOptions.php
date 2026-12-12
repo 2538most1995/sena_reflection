@@ -164,6 +164,13 @@ class RecordDocumentOptions
             ->all();
     }
 
+    public function projectNumericSetting(string $key, float $value): string
+    {
+        [$minimum, $maximum] = self::NUMERIC_RANGES[$key];
+
+        return (string) max($minimum, min($maximum, (int) round($value)));
+    }
+
     /** @return array{settings: array<string, string>, content: array<string, string>} */
     public function validate(TeachingRecord $record, array $payload): array
     {

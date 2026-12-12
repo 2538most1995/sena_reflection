@@ -63,12 +63,22 @@ class BoundDocumentTest extends TestCase
         $content = $document->content_json;
         $this->replaceField($content, 'record_result', "ผลใหม่\nบรรทัดสอง", [['type' => 'bold'], ['type' => 'textStyle', 'attrs' => ['color' => '#ff0000']]]);
         $this->replaceField($content, 'sig1_name', '( ครูทดสอบใหม่ )');
+        foreach ($content['content'] as &$block) {
+            if ($block['type'] === 'recordSignature') {
+                $block['attrs']['offsetX'] = 510;
+                $block['attrs']['offsetY'] = -460;
+            }
+        }
+        unset($block);
         $this->putJson('/api/documents/'.$document->id, ['revision' => 1, 'content' => $content, 'pageSettings' => ['margins' => ['left' => 25]]])->assertOk()
-            ->assertJsonPath('document.editorContext.kind', 'record')->assertJsonPath('document.revision', 2);
+            ->assertJsonPath('document.editorContext.kind', 'record')->assertJsonPath('document.revision', 2)
+            ->assertJsonPath('document.content', $content);
         $record = $this->record->fresh();
         $this->assertSame("ผลใหม่\nบรรทัดสอง", $record->result);
         $settings = $record->documentLayout->settings;
         $this->assertSame('ครูทดสอบใหม่', $settings['sig1_name']);
+        $this->assertSame('400', $settings['sig1_offset']);
+        $this->assertSame('-400', $settings['sig1_offset_y']);
         $this->assertSame('94', $settings['pdf_margin_left_px']);
         $rich = json_decode($settings['document_rich_text'], true, flags: JSON_THROW_ON_ERROR);
         $this->assertStringContainsString('<b>', $rich['record_result']['html']);

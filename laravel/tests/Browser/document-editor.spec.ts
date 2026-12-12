@@ -929,7 +929,7 @@ test.describe('Web document editor against an isolated Laravel fixture', () => {
     await writeFile('output/pdf/learning-center-server.pdf', serverPdf)
   })
 
-  test('three independent signature images survive draft finalization and resize with the mouse before export', async ({ page }, testInfo) => {
+  test('signature images survive finalization, resize and stay in front of text at the saved position', async ({ page }, testInfo) => {
     test.setTimeout(120_000)
     const created = await api<{ data: { draft: { id: string; lock_version: number } } }>(page, 'POST', '/teaching-drafts', { payload: {
       scope: { tambon: 'workflow-tambon', year: '2569', semester: '2', week: 17, date: '2026-11-12' },
@@ -968,7 +968,7 @@ test.describe('Web document editor against an isolated Laravel fixture', () => {
     expect(finalized.status).toBe(200)
     const recordId = finalized.data.data.record_ids[0]
     await page.goto(`/records/${recordId}/document`)
-    const pictures = page.locator('.document-body-editor .record-signature-image')
+    const pictures = page.locator('[data-document-canvas] .record-signature-image')
     await expect(pictures).toHaveCount(2)
     await manage.click()
     const supervisor = dialog.getByRole('region', { name: 'หัวหน้างาน', exact: true })
@@ -979,14 +979,15 @@ test.describe('Web document editor against an isolated Laravel fixture', () => {
     await supervisor.getByRole('switch').click()
     await dialog.getByRole('button', { name: 'เสร็จแล้ว' }).click()
     await saved(page)
-    const director = pictures.last()
+    const director = page.locator('[data-signature-index="3"] .record-signature-image')
+    const teacher = page.locator('[data-signature-index="1"] .record-signature-image')
     const width = () => director.getAttribute('width').then(Number)
     const height = () => director.getAttribute('height').then(Number)
     const original = { width: await width(), height: await height() }
-    const teacherWidth = await pictures.first().getAttribute('width')
+    const teacherWidth = await teacher.getAttribute('width')
     const resize = page.getByRole('button', { name: 'ย่อหรือขยายรูปลายเซ็นที่ 3', exact: true })
     const zoom = page.getByRole('slider', { name: 'ซูมเอกสาร', exact: true })
-    const drag = async (factor: number, scale: number, cancel = false) => {
+    const drag = async (factor: number, scale: number, cancel = false, inFrontOfText = false) => {
       const before = { width: await width(), height: await height() }
       await resize.scrollIntoViewIfNeeded()
       const handle = (await resize.boundingBox())!
@@ -994,7 +995,7 @@ test.describe('Web document editor against an isolated Laravel fixture', () => {
       const startY = handle.y + handle.height / 2
       await page.mouse.move(startX, startY)
       await page.mouse.down()
-      await page.mouse.move(startX + before.width * (factor - 1) * scale / 2, startY + before.height * (factor - 1) * scale, { steps: 6 })
+      await page.mouse.move(startX + before.width * (factor - 1) * scale / (inFrontOfText ? 1 : 2), startY + before.height * (factor - 1) * scale, { steps: 6 })
       await expect.poll(width).toBeCloseTo(Math.round(before.width * factor), -1)
       await expect.poll(height).toBeCloseTo(Math.round(before.height * factor), -1)
       if (cancel) await page.keyboard.press('Escape')
@@ -1009,7 +1010,7 @@ test.describe('Web document editor against an isolated Laravel fixture', () => {
     expect(expanded).toBeGreaterThan(144)
     await zoom.fill('1')
     await drag(0.8, 1)
-    const resized = { width: await width(), height: await height() }
+    let resized = { width: await width(), height: await height() }
     expect(resized.width).toBeLessThan(expanded)
     expect(resized.width / resized.height).toBeCloseTo(original.width / original.height, 1)
     await page.getByRole('button', { name: 'ย้อนกลับ', exact: true }).click()
@@ -1020,7 +1021,61 @@ test.describe('Web document editor against an isolated Laravel fixture', () => {
     await page.reload()
     await expect(director).toHaveAttribute('width', String(resized.width))
     await expect(director).toHaveAttribute('height', String(resized.height))
-    await expect(pictures.first()).toHaveAttribute('width', teacherWidth!)
+    await expect(teacher).toHaveAttribute('width', teacherWidth!)
+    const positionOnCanvas = (browser: Page, selector: string) => browser.locator(selector).evaluate(element => {
+      const canvas = element.closest<HTMLElement>('[data-document-canvas]')!
+      const rect = canvas.getBoundingClientRect()
+      const scale = rect.width / Number(canvas.dataset.pageWidth)
+      const target = element.getBoundingClientRect()
+      return { x: Math.round((target.left - rect.left) / scale), y: Math.round((target.top - rect.top) / scale) }
+    })
+    const imageSelector = '[data-signature-index="3"] .record-signature-image'
+    const lineSelector = '.record-signature[data-record-index="3"] .record-info-row--compact'
+    const pos = () => positionOnCanvas(page, imageSelector)
+    const floating = page.locator('[data-signature-layer] [data-signature-index="3"]')
+    await zoom.fill('0.5')
+    await director.scrollIntoViewIfNeeded()
+    const initial = await pos()
+    const line = await positionOnCanvas(page, lineSelector)
+    const moveImage = async (dx: number, dy: number, cancel = false) => {
+      const rect = (await director.boundingBox())!
+      const x = rect.x + rect.width / 2
+      const y = rect.y + rect.height / 2
+      await page.mouse.move(x, y)
+      await page.mouse.down()
+      await page.mouse.move(x + dx, y + dy, { steps: 8 })
+      if (cancel) await page.keyboard.press('Escape')
+      await page.mouse.up()
+    }
+    await moveImage(-36, -65, true)
+    expect(await pos()).toEqual(initial)
+    await moveImage(-36, -65)
+    await expect(floating).toHaveCount(1)
+    const placed = await pos()
+    expect(placed.x).toBeCloseTo(initial.x - 72, -1)
+    expect(placed.y).toBeCloseTo(initial.y - 130, -1)
+    expect(await positionOnCanvas(page, lineSelector)).toEqual(line)
+    await page.getByRole('button', { name: 'ย้อนกลับ', exact: true }).click()
+    await expect(floating).toHaveCount(0)
+    expect(await pos()).toEqual(initial)
+    await page.getByRole('button', { name: 'ทำซ้ำ', exact: true }).click()
+    await expect(floating).toHaveCount(1)
+    await saved(page)
+    await page.reload()
+    await expect(floating).toHaveCount(1)
+    expect(await pos()).toEqual(placed)
+    await zoom.fill('0.5')
+    await director.scrollIntoViewIfNeeded()
+    await moveImage(18, -17)
+    const finalPosition = await pos()
+    expect(finalPosition.x).toBeCloseTo(placed.x + 36, -1)
+    expect(finalPosition.y).toBeCloseTo(placed.y - 34, -1)
+    await drag(1.12, 0.5, false, true)
+    expect(await width()).toBeGreaterThan(resized.width)
+    resized = { width: await width(), height: await height() }
+    expect(await pos()).toEqual(finalPosition)
+    expect(await positionOnCanvas(page, lineSelector)).toEqual(line)
+    await saved(page)
     const downloadPromise = page.waitForEvent('download')
     await page.getByRole('button', { name: 'DOCX', exact: true }).click()
     const download = await downloadPromise
@@ -1028,13 +1083,16 @@ test.describe('Web document editor against an isolated Laravel fixture', () => {
     const xml = await archive.file('word/document.xml')!.async('string')
     expect(xml.match(/<w:drawing>/g)).toHaveLength(2)
     expect(xml).toContain(`<wp:extent cx="${resized.width * 9525}" cy="${resized.height * 9525}"`)
+    expect(xml).toMatch(/<wp:anchor [^>]*behindDoc="0"/)
+    expect(xml).toContain('<wp:wrapNone/>')
 
     const verification = await page.context().newPage()
     await verification.goto(`/records/${recordId}/browser-print`)
     await expect(verification.locator('body')).toHaveAttribute('data-document-print-ready', 'true', { timeout: 25_000 })
     await expect(verification.locator('.record-signature-image')).toHaveCount(2)
-    await expect(verification.locator('.record-signature-image').last()).toHaveAttribute('width', String(resized.width))
-    await expect(verification.locator('.record-signature-image').last()).toHaveCSS('height', `${resized.height}px`)
+    await expect(verification.locator(imageSelector)).toHaveAttribute('width', String(resized.width))
+    await expect(verification.locator(imageSelector)).toHaveCSS('height', `${resized.height}px`)
+    expect(await positionOnCanvas(verification, imageSelector)).toEqual(finalPosition)
     await expect(verification.locator('.record-signature-resize-handle:visible')).toHaveCount(0)
     await expect(verification.locator('.record-signature[data-record-index="2"]')).toContainText('หัวหน้างาน')
     await verification.close()

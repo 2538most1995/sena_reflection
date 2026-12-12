@@ -379,7 +379,7 @@ class BoundDocumentService
                 foreach (['offsetX' => 'x', 'offsetY' => 'y'] as $attr => $axis) {
                     $key = 'sig'.$match[1].'_'.$match[2].'_offset_'.$axis;
                     if (in_array($key, RecordDocumentOptions::SETTING_KEYS, true) && is_numeric($attrs[$attr] ?? null)) {
-                        $settings[$key] = (string) (int) round($attrs[$attr]);
+                        $settings[$key] = $this->options->projectNumericSetting($key, (float) $attrs[$attr]);
                     }
                 }
             }
@@ -402,7 +402,8 @@ class BoundDocumentService
                 };
                 foreach (['offsetX' => 'offset', 'offsetY' => 'offset_y', 'marginTop' => 'mt'] as $attr => $part) {
                     if (is_numeric($attrs[$attr] ?? null)) {
-                        $settings["sig{$index}_{$part}"] = (string) (int) round($attrs[$attr]);
+                        $key = "sig{$index}_{$part}";
+                        $settings[$key] = $this->options->projectNumericSetting($key, (float) $attrs[$attr]);
                     }
                 }
             }
@@ -410,8 +411,10 @@ class BoundDocumentService
         if (($node['type'] ?? '') === 'recordGroup') {
             $index = $this->signatureIndex($node);
             if (in_array($index, [2, 3], true)) {
-                $settings["sig{$index}_block_offset_y"] = (string) (int) round(($attrs['spaceBefore'] ?? 0) - ($index === 2 ? 18 : 24));
-                $settings["sig{$index}_block_offset_x"] = (string) (int) round($attrs['offsetX'] ?? 0);
+                $key = "sig{$index}_block_offset_y";
+                $settings[$key] = $this->options->projectNumericSetting($key, ($attrs['spaceBefore'] ?? 0) - ($index === 2 ? 18 : 24));
+                $key = "sig{$index}_block_offset_x";
+                $settings[$key] = $this->options->projectNumericSetting($key, (float) ($attrs['offsetX'] ?? 0));
             }
         }
         foreach ($node['content'] ?? [] as $child) {

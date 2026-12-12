@@ -7,7 +7,7 @@ import { Packer } from 'docx'
 // The app's bundler resolves extensionless TS imports; Node's native TS runner needs the suffix.
 registerHooks({
   resolve(specifier, context, nextResolve) {
-    if (['./document-model', './document-print', './app-url'].includes(specifier) && /\/document-(export|print)\.ts$/.test(context.parentURL || '')) return nextResolve(`${specifier}.ts`, context)
+    if (['./document-model', './document-print', './document-layout', './document-signatures', './app-url'].includes(specifier) && /\/document-(export|print|layout)\.ts$/.test(context.parentURL || '')) return nextResolve(`${specifier}.ts`, context)
     return nextResolve(specifier, context)
   },
 })

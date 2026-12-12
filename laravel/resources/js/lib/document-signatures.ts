@@ -1,5 +1,7 @@
 import type { JSONContent } from '@tiptap/core'
 
+export type SignatureImagePlacement = { page: number; x: number; y: number; space: number }
+
 export const signers = [
   { index: 1, label: 'ผู้บันทึก' },
   { index: 2, label: 'หัวหน้างาน' },

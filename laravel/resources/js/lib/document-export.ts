@@ -9,6 +9,8 @@ import type { ICropOptions, IFloating, IImageOptions, ILevelsOptions, IParagraph
 import { ShapeRun } from 'docx/shapes'
 import { MM_TO_PX, pageDimensions } from './document-model'
 import type { DocumentObject, WebDocument } from './document-model'
+import { canvasPageDimensions } from './document-layout'
+import { findSignature, signers, type SignatureImagePlacement } from './document-signatures'
 
 type Block = Paragraph | Table
 type LoadedImage = { data: Uint8Array; type: 'png' | 'jpg'; width?: number; height?: number }
@@ -26,6 +28,7 @@ type Context = {
   images: Map<string, Promise<LoadedImage>>
   objectsByParagraph: Map<string, DocumentObject[]>
   objectsByPage: Map<number, DocumentObject[]>
+  signaturesByPage: Map<number, NonNullable<JSONContent['attrs']>[]>
   placedObjects: Set<string>
   pagination: { explicitPage: number; pageHasAnchor: boolean }
   recordTemplate: boolean
@@ -223,6 +226,22 @@ async function imageRun(source: string, width: number, height: number, context: 
   })
 }
 
+async function floatingSignature(attrs: NonNullable<JSONContent['attrs']>, context: Context) {
+  const placement = attrs.imagePlacement as SignatureImagePlacement
+  const width = numberValue(attrs.imageWidth, 144)
+  const height = numberValue(attrs.imageHeight, 44)
+  const page = canvasPageDimensions(context.model.pageSettings)
+  return imageRun(attrs.src, width, height, context, {
+    alt: 'ลายเซ็น',
+    floating: {
+      horizontalPosition: { relative: HorizontalPositionRelativeFrom.PAGE, offset: Math.round(9525 * Math.min(placement.x, page.width - width)) },
+      verticalPosition: { relative: VerticalPositionRelativeFrom.PAGE, offset: Math.round(9525 * Math.min(placement.y, page.height - height)) },
+      allowOverlap: true, behindDocument: false, lockAnchor: true, layoutInCell: false,
+      wrap: { type: TextWrappingType.NONE },
+    },
+  })
+}
+
 async function inlineChildren(node: JSONContent, context: Context): Promise<ParagraphChild[]> {
   const output: ParagraphChild[] = []
   for (const child of childrenOf(node)) {
@@ -325,6 +344,10 @@ async function paragraph(node: JSONContent, context: Context, list?: ListContext
   const attached = [...context.objectsByParagraph.get(String(attrs.id || '')) || []]
   if (!context.pagination.pageHasAnchor) {
     attached.push(...context.objectsByPage.get(context.pagination.explicitPage) || [])
+    for (const signature of context.signaturesByPage.get(context.pagination.explicitPage) || []) {
+      runs.push(await floatingSignature(signature, context))
+    }
+    context.signaturesByPage.delete(context.pagination.explicitPage)
     context.pagination.pageHasAnchor = true
   }
   let photoExtent = 0
@@ -473,7 +496,7 @@ async function recordBlocks(node: JSONContent, context: Context): Promise<Block[
     const imageWidth = numberValue(attrs.imageWidth, 144) || 144
     const imageHeight = numberValue(attrs.imageHeight, 44) || 44
     const imageScale = Math.min(1, Math.max(1, width / pxToTwips(1) - 16) / imageWidth)
-    const signature: JSONContent[] = attrs.signatureEnabled && attrs.src ? [{
+    const signature: JSONContent[] = attrs.signatureEnabled && attrs.src && !attrs.imagePlacement ? [{
       type: 'paragraph',
       attrs: { textAlign: 'center' },
       content: [{ type: 'image', attrs: { src: attrs.src, assetId: attrs.assetId, width: imageWidth * imageScale, height: imageHeight * imageScale, alt: 'ลายเซ็น' } }],
@@ -483,6 +506,7 @@ async function recordBlocks(node: JSONContent, context: Context): Promise<Block[
       runDefaults: { font: 'THSarabunNew', size: 32, sizeComplexScript: 32, color: '000000' },
       paragraphDefaults: { alignment: AlignmentType.CENTER, keepLines: true, spacing: { before: 0, after: 0, line: pxToTwips(26), lineRule: LineRuleType.AT_LEAST } },
     })
+    if (attrs.signatureEnabled && attrs.imagePlacement?.space > 0) blocks.unshift(recordSpacer(attrs.imagePlacement.space))
     const alignment = ({ left: AlignmentType.LEFT, center: AlignmentType.CENTER, right: AlignmentType.RIGHT } as Record<string, IParagraphOptions['alignment']>)[String(attrs.align)] || AlignmentType.RIGHT
     const top = Math.max(0, numberValue(attrs.marginTop, 16))
     return [...top ? [recordSpacer(top)] : [], new Table({
@@ -563,7 +587,15 @@ async function convertBlocks(nodes: JSONContent[], context: Context, list?: List
 
 /** Convert the canonical JSON to editable Word paragraphs/tables/drawings, without HTML or screenshots. */
 export async function buildDocumentDocx(model: WebDocument, options: DocxExportOptions = {}): Promise<{ document: DocxDocument; warnings: string[] }> {
-  const context: Context = { model, options, warnings: new Set(), numbering: [], images: new Map(), objectsByParagraph: new Map(), objectsByPage: new Map(), placedObjects: new Set(), pagination: { explicitPage: 1, pageHasAnchor: false }, recordTemplate: isRecordTemplate(model.content) }
+  const context: Context = { model, options, warnings: new Set(), numbering: [], images: new Map(), objectsByParagraph: new Map(), objectsByPage: new Map(), signaturesByPage: new Map(), placedObjects: new Set(), pagination: { explicitPage: 1, pageHasAnchor: false }, recordTemplate: isRecordTemplate(model.content) }
+  for (const { index } of signers) {
+    const attrs = findSignature(model.content, index)?.attrs
+    if (!attrs?.signatureEnabled || !attrs.src || !attrs.imagePlacement) continue
+    const page = attrs.imagePlacement.page as number
+    const signatures = context.signaturesByPage.get(page) || []
+    signatures.push(attrs)
+    context.signaturesByPage.set(page, signatures)
+  }
   for (const object of [...model.objects].sort((left, right) => left.zIndex - right.zIndex)) {
     if (object.anchor.kind === 'paragraph') {
       const objects = context.objectsByParagraph.get(object.anchor.id) || []
@@ -577,6 +609,10 @@ export async function buildDocumentDocx(model: WebDocument, options: DocxExportO
   }
   const blocks = await convertBlocks(childrenOf(model.content), context)
   if (!blocks.length) blocks.push(await paragraph({ type: 'paragraph' }, context))
+  for (const signatures of context.signaturesByPage.values()) {
+    blocks.push(new Paragraph({ children: await Promise.all(signatures.map(signature => floatingSignature(signature, context))) }))
+    context.warnings.add('ตำแหน่งลายเซ็นบนหน้าที่แบ่งอัตโนมัติอาจต่างใน DOCX ใช้ PDF เพื่อคงตำแหน่งตามหน้าจัดเอกสาร')
+  }
   for (const object of model.objects) {
     if (context.placedObjects.has(object.id)) continue
     blocks.push(new Paragraph({ children: [await objectRun(object, context, true)] }))

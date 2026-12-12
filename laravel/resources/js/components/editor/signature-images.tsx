@@ -64,7 +64,7 @@ export function SignatureImages({ document, disabled, onUpdate }: {
       <Dialog.Overlay className="de-dialog-overlay" />
       <Dialog.Content className="de-dialog">
         <Dialog.Title className="text-lg font-semibold">จัดการรูปลายเซ็น</Dialog.Title>
-        <Dialog.Description className="mt-1 text-sm text-muted-foreground">เลือกผู้ลงนามและเปิดใช้รูปลายเซ็นสำหรับเอกสารฉบับนี้</Dialog.Description>
+        <Dialog.Description className="mt-1 text-sm text-muted-foreground">เปิดใช้รูปลายเซ็นของผู้ลงนาม แล้วลากรูปบนหน้ากระดาษเพื่อวางหน้าข้อความ</Dialog.Description>
         <div className="mt-4 grid gap-3">
           {slots.map(({ index, label, node }) => {
             const src = node.attrs?.src as string | undefined

@@ -12,6 +12,7 @@ import { TableKitPlus } from 'tiptap-table-plus'
 import interact from 'interactjs'
 import { Copy, Grip, RotateCw, Trash2 } from 'lucide-react'
 import { MM_TO_PX, PAGE_GAP, pageDimensions, type DocumentObject, type WebDocument } from '@/lib/document-model'
+import { findSignature, signers } from '@/lib/document-signatures'
 import { canvasPageDimensions, canvasPages, canvasPositionToPage, constrainObject, escapeHeaderText, objectAnchorAfterMove, objectCanvasTop, objectFlowOffset, snapMillimeters, type CanvasPage } from '@/lib/document-layout'
 import { hasDocumentContent, FormattingMarks, ObjectTextFlow, objectFlowKey, objectFlowAfterText, ParagraphFormatting, RecordTemplate, type FlowReservation } from './document-extensions'
 import { HorizontalRuler, HORIZONTAL_RULER_HEIGHT } from './horizontal-ruler'
@@ -123,17 +124,23 @@ const canvasStyles = `
 .document-body-editor .record-signature{display:flex;width:100%;padding:0;break-inside:avoid;page-break-inside:avoid}
 .document-body-editor .record-signature-content{position:relative;max-width:100%;padding:4px 8px 6px;box-sizing:border-box;text-align:center;line-height:1.2}
 .document-body-editor .record-signature-box{display:block;width:100%;max-width:100%;font-size:inherit;line-height:1.1;text-align:center}
-.document-body-editor .record-signature-image-frame{position:relative;max-width:100%;margin:0 auto 2px}
-.document-body-editor .record-signature-image{display:block;width:100%;height:auto;object-fit:contain}
-.document-body-editor .record-signature-resize-handle{position:absolute;right:0;bottom:0;width:24px;height:24px;padding:0;display:grid;place-items:center;border:0;background:transparent;cursor:nwse-resize;touch-action:none;z-index:3;transform:translate(50%,50%) scale(var(--document-ui-scale,1))}
-.document-body-editor .record-signature-resize-handle::before{content:"";width:10px;height:10px;border-radius:2px;border:1.5px solid #2563eb;background:#fff;box-shadow:0 0 0 2px #fff}
-.document-body-editor .record-signature-resize-handle:hover::before,.document-body-editor .record-signature-resize-handle:focus-visible::before,.document-body-editor .record-signature-image-frame.is-resizing .record-signature-resize-handle::before{background:#2563eb}
-.document-body-editor[contenteditable=true] .record-signature-image-frame:is(:has(.record-signature-resize-handle:hover),:has(.record-signature-resize-handle:focus-visible),.is-resizing){outline:1px dashed #2563eb}
+.document-canvas .record-signature-image-frame{position:relative;max-width:100%;margin:0 auto 2px}
+.document-canvas .record-signature-image{display:block;width:100%;height:auto;object-fit:contain}
+.document-canvas[data-document-editable=true] .record-signature-image{pointer-events:auto;cursor:grab;touch-action:none;user-select:none}
+.document-canvas .record-signature-image-frame.is-moving .record-signature-image{cursor:grabbing}
+.document-canvas .record-signature.is-moving-image{position:relative;z-index:4}
+.document-canvas [data-signature-layer]{position:absolute;inset:0;pointer-events:none;z-index:4}
+.document-canvas [data-signature-layer] .record-signature-image-frame{position:absolute;margin:0;left:clamp(0px,var(--signature-image-x),100% - min(100%,var(--signature-image-width)));top:calc(var(--signature-image-page) * var(--document-page-stride) + clamp(0px,var(--signature-image-y),var(--document-page-height) - var(--signature-image-height)))}
+.document-canvas [data-signature-layer] .record-signature-image-frame.is-moving{z-index:1}
+.document-canvas .record-signature-resize-handle{position:absolute;right:0;bottom:0;width:24px;height:24px;padding:0;display:grid;place-items:center;border:0;background:transparent;cursor:nwse-resize;touch-action:none;pointer-events:auto;z-index:3;transform:translate(50%,50%) scale(var(--document-ui-scale,1))}
+.document-canvas .record-signature-resize-handle::before{content:"";width:10px;height:10px;border-radius:2px;border:1.5px solid #2563eb;background:#fff;box-shadow:0 0 0 2px #fff}
+.document-canvas .record-signature-resize-handle:hover::before,.document-canvas .record-signature-resize-handle:focus-visible::before,.document-canvas .record-signature-image-frame.is-resizing .record-signature-resize-handle::before{background:#2563eb}
+.document-canvas[data-document-editable=true] .record-signature-image-frame:is(:has(.record-signature-image:hover),:has(.record-signature-resize-handle:hover),:has(.record-signature-resize-handle:focus-visible),.is-resizing,.is-moving){outline:1px dashed #2563eb}
 .document-body-editor .record-signature p{margin:0 0 1px;padding:0;min-height:0;font-size:inherit;line-height:1.1;text-align:center;white-space:break-spaces}
 .document-body-editor .record-signature p[data-record-role="signatureName"],.document-body-editor .record-signature p[data-record-role="signatureLine"]{white-space:nowrap}
 .document-body-editor .record-signature-move-handle{position:absolute;left:0;top:4px;min-width:68px;min-height:34px;display:flex;align-items:center;justify-content:center;border:1px solid #93c5fd;border-radius:6px;padding:5px 9px;background:#eff6ff;color:#1d4ed8;font:12px/20px Anuphan,sans-serif;cursor:grab;touch-action:none;white-space:nowrap;z-index:3;transform:translateX(calc(-100% - 8px)) scale(var(--document-ui-scale,1));transform-origin:right top;user-select:none}
 .document-body-editor .record-signature-move-handle:hover,.document-body-editor .record-signature-move-handle:focus-visible{background:#dbeafe;border-color:#2563eb;outline:2px solid #bfdbfe;outline-offset:2px}.document-body-editor .record-signature.is-dragging .record-signature-move-handle{cursor:grabbing;background:#2563eb;color:white}
-.document-body-editor[contenteditable=false] :is(.record-signature-move-handle,.record-signature-resize-handle){display:none}
+.document-canvas[data-document-editable=false] :is(.record-signature-move-handle,.record-signature-resize-handle){display:none}
 .document-body-editor .record-signature.ProseMirror-selectednode .record-signature-content,.document-body-editor .record-signature.is-dragging .record-signature-content{outline:1px dashed #2563eb}
 .document-body-editor .record-group{width:100%;padding:0;box-sizing:border-box}
 .document-body-editor .record-group--border:before{content:"";display:block;border-top:1px solid #000;margin:4px 0}
@@ -248,7 +255,11 @@ export function DocumentCanvas(props: DocumentCanvasProps) {
     const position = canvasPositionToPage(canvasTop, settings)
     return { ...object, ...position, canvasTop }
   }), [model.objects, settings, paragraphVersion])
-  const actualPageCount = Math.max(pageCount, ...resolvedObjects.map(object => object.page), marginPreview?.minimumPages || 1)
+  const signaturePage = useMemo(() => Math.max(1, ...signers.map(({ index }) => {
+    const signature = findSignature(model.content, index)
+    return signature?.attrs?.signatureEnabled ? signature.attrs.imagePlacement?.page ?? 1 : 1
+  })), [model.content])
+  const actualPageCount = Math.max(pageCount, signaturePage, ...resolvedObjects.map(object => object.page), marginPreview?.minimumPages || 1)
   const pages = useMemo(() => canvasPages(settings, actualPageCount), [settings, actualPageCount])
   const canvasHeight = actualPageCount * physicalHeight + (actualPageCount - 1) * PAGE_GAP
 
@@ -430,7 +441,7 @@ export function DocumentCanvas(props: DocumentCanvasProps) {
   return <div className="document-canvas-zoom-space" style={{ width: physicalWidth * zoom + gutter, minWidth: physicalWidth * zoom + gutter, height: canvasHeight * zoom + (showRuler ? HORIZONTAL_RULER_HEIGHT : 0), position: 'relative', margin: '0 auto' }}>
     {showRuler && <><div style={{ marginLeft: gutter }}><HorizontalRuler editor={rulerEditor || editor} canvas={canvasRef} width={physicalWidth} left={marginPx.left} right={marginPx.right} zoom={zoom} height={canvasHeight * zoom} disabled={readOnly || (!!selectedObjectId && rulerEditor === editor)} /></div>{pages.map(page => <VerticalRuler key={page.index} editor={rulerEditor || editor} canvas={canvasRef} page={page.index} top={HORIZONTAL_RULER_HEIGHT + page.top * zoom} width={physicalWidth} height={physicalHeight} zoom={zoom} margins={settings.margins} disabled={readOnly} onPreviewMargins={margins => setMarginPreview(current => margins ? { margins, minimumPages: current?.minimumPages || actualPageCount } : null)} onCommitMargins={margins => callbacks.current.onChange({ pageSettings: { ...callbacks.current.document.pageSettings, margins } }, { historyBoundary: true })} />)}</>}
     <div className="document-canvas-scale" style={{ width: physicalWidth, marginLeft: gutter, transform: `scale(${zoom})`, transformOrigin: 'top left' }}>
-      <div ref={canvasRef} data-document-canvas data-page-width={physicalWidth} data-page-height={physicalHeight} data-page-gap={PAGE_GAP} data-document-template={templateSettings.template || undefined} className={`document-canvas${isRecordTemplate ? ' is-record-template' : ''}${showMarks ? ' show-marks' : ''}`} style={{ width: physicalWidth, minHeight: canvasHeight, height: canvasHeight, fontFamily: templateSettings.fontFamily || undefined, fontSize: templateSettings.fontSize ? `${templateSettings.fontSize}pt` : undefined, lineHeight: templateSettings.lineHeight || undefined, '--document-ui-scale': 1 / zoom, '--record-title-size': `${20 + ((templateSettings.fontSize || 16) - 16)}pt`, '--record-section-size': `${17 + ((templateSettings.fontSize || 16) - 16)}pt` } as CSSProperties} onPointerDown={event => {
+      <div ref={canvasRef} data-document-canvas data-document-editable={!readOnly} data-page-width={physicalWidth} data-page-height={physicalHeight} data-page-gap={PAGE_GAP} data-document-template={templateSettings.template || undefined} className={`document-canvas${isRecordTemplate ? ' is-record-template' : ''}${showMarks ? ' show-marks' : ''}`} style={{ width: physicalWidth, minHeight: canvasHeight, height: canvasHeight, fontFamily: templateSettings.fontFamily || undefined, fontSize: templateSettings.fontSize ? `${templateSettings.fontSize}pt` : undefined, lineHeight: templateSettings.lineHeight || undefined, '--document-ui-scale': 1 / zoom, '--document-page-height': `${physicalHeight}px`, '--document-page-stride': `${physicalHeight + PAGE_GAP}px`, '--record-title-size': `${20 + ((templateSettings.fontSize || 16) - 16)}pt`, '--record-section-size': `${17 + ((templateSettings.fontSize || 16) - 16)}pt` } as CSSProperties} onPointerDown={event => {
         if (!(event.target instanceof Element) || event.target.closest('.document-object')) return
         callbacks.current.onSelectObject(null)
         if (editor) { callbacks.current.onEditor(editor); setRulerEditor(editor) }
@@ -443,6 +454,7 @@ export function DocumentCanvas(props: DocumentCanvasProps) {
         <div className="document-object-layer">
           {resolvedObjects.map(object => <FloatingObject key={object.id} object={object} selected={selectedObjectId === object.id} readOnly={readOnly} zoom={zoom} grid={showGrid} pageSettings={settings} onChange={(changes, options) => changeObject(object.id, changes, options)} onSelect={() => callbacks.current.onSelectObject(object.id)} onEditor={active => { callbacks.current.onEditor(active || editor); setRulerEditor(active || editor) }} onDelete={() => deleteObject(object.id)} onDuplicate={() => duplicateObject(object.id)} onGuide={setCenterGuide} />)}
         </div>
+        <div data-signature-layer />
         {centerGuide && <div className="document-alignment-guide" data-print-hidden style={{ left: physicalWidth / 2 }} />}
       </div>
     </div>

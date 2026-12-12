@@ -120,18 +120,23 @@ class DocumentApiTest extends TestCase
         $asset = $this->postJson('/api/documents/'.$id.'/assets', ['file' => UploadedFile::fake()->image('signature.png')])->assertCreated()->json('asset');
         $content = ['type' => 'doc', 'content' => [[
             'type' => 'recordSignature',
-            'attrs' => ['index' => 1, 'signatureEnabled' => false, 'assetId' => $asset['id'], 'src' => $asset['url'], 'imageWidth' => 270, 'imageHeight' => 120],
+            'attrs' => ['index' => 1, 'signatureEnabled' => false, 'assetId' => $asset['id'], 'src' => $asset['url'], 'imageWidth' => 270, 'imageHeight' => 120, 'imagePlacement' => ['page' => 2, 'x' => 260.25, 'y' => 303.5, 'space' => 122]],
             'content' => [['type' => 'paragraph', 'content' => [['type' => 'text', 'text' => 'ผู้บันทึก']]]],
         ]]];
         $this->putJson('/api/documents/'.$id, ['revision' => 1, 'content' => $content])->assertOk()
             ->assertJsonPath('document.content.content.0.attrs.signatureEnabled', false)
             ->assertJsonPath('document.content.content.0.attrs.assetId', $asset['id'])
             ->assertJsonPath('document.content.content.0.attrs.imageWidth', 270)
-            ->assertJsonPath('document.content.content.0.attrs.imageHeight', 120);
+            ->assertJsonPath('document.content.content.0.attrs.imageHeight', 120)
+            ->assertJsonPath('document.content.content.0.attrs.imagePlacement', $content['content'][0]['attrs']['imagePlacement']);
 
         $otherId = $this->postJson('/api/documents', [])->assertCreated()->json('document.id');
         $this->putJson('/api/documents/'.$otherId, ['revision' => 1, 'content' => $content])
             ->assertUnprocessable()->assertJsonValidationErrors('content.content.0.attrs.src');
+        $content['content'][0]['attrs']['imagePlacement'] = ['page' => 0, 'x' => -12];
+        $this->putJson('/api/documents/'.$id, ['revision' => 2, 'content' => $content])
+            ->assertUnprocessable()->assertJsonValidationErrors(['content.content.0.attrs.imagePlacement.page', 'content.content.0.attrs.imagePlacement.x', 'content.content.0.attrs.imagePlacement.y', 'content.content.0.attrs.imagePlacement.space']);
+        $content['content'][0]['attrs']['imagePlacement'] = null;
         $content['content'][0]['attrs']['imageWidth'] = 561;
         $content['content'][0]['attrs']['imageHeight'] = 241;
         $this->putJson('/api/documents/'.$id, ['revision' => 2, 'content' => $content])
