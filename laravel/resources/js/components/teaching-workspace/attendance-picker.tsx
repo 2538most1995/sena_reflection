@@ -170,10 +170,10 @@ export function AttendancePicker({ rows, levelCode, groupCode, state, onChange, 
                     {index + 1}
                   </span>
                   <span className="min-w-0">
-                    <b className="block truncate text-sm font-medium text-foreground">{row.full_name || 'ยังไม่มีชื่อผู้เรียน'}</b>
-                    <small className="block truncate text-xs tabular-nums text-muted-foreground">{row.student_id || 'ยังไม่มีรหัสนักศึกษา'}</small>
+                    <b className="block truncate text-xs font-medium text-foreground sm:text-[13px]">{row.full_name || 'ยังไม่มีชื่อผู้เรียน'}</b>
+                    <small className="block truncate text-[11px] tabular-nums text-muted-foreground">{row.student_id || 'ยังไม่มีรหัสนักศึกษา'}</small>
                     {Array.isArray(groupCode) && groupCode.length > 1 && (
-                      <small className="block truncate text-[11px] text-muted-foreground">
+                      <small className="block truncate text-[10.5px] text-muted-foreground">
                         {row.class_name || row.group_code} ({row.group_code})
                       </small>
                     )}
@@ -205,7 +205,7 @@ export function AttendancePicker({ rows, levelCode, groupCode, state, onChange, 
                     <div
                       role="group"
                       aria-label={`สถานะและวิธีเรียนของ ${row.full_name || `ลำดับ ${index + 1}`}`}
-                      className="inline-grid grid-cols-3 rounded-xl border border-border/80 bg-muted/50 p-0.5 text-xs"
+                      className="inline-grid grid-cols-3 rounded-xl border border-border/80 bg-muted/50 p-0.5 text-[11px]"
                     >
                       <button
                         type="button"
@@ -213,7 +213,7 @@ export function AttendancePicker({ rows, levelCode, groupCode, state, onChange, 
                         aria-pressed={isOnsite}
                         onClick={() => updateRow(index, { present: true, learning_method: 'พบกลุ่ม' })}
                         className={cn(
-                          'focus-ring cursor-pointer rounded-lg px-2.5 py-1.5 font-medium transition-all',
+                          'focus-ring cursor-pointer whitespace-nowrap rounded-lg px-2 py-1 font-medium transition-all',
                           isOnsite ? 'bg-primary text-primary-foreground shadow-xs' : 'text-muted-foreground hover:text-foreground',
                         )}
                       >
@@ -224,7 +224,7 @@ export function AttendancePicker({ rows, levelCode, groupCode, state, onChange, 
                         aria-pressed={isOnline}
                         onClick={() => updateRow(index, { present: true, learning_method: 'ออนไลน์' })}
                         className={cn(
-                          'focus-ring cursor-pointer rounded-lg px-2.5 py-1.5 font-medium transition-all',
+                          'focus-ring cursor-pointer whitespace-nowrap rounded-lg px-2 py-1 font-medium transition-all',
                           isOnline ? 'bg-indigo-600 text-white shadow-xs dark:bg-indigo-500' : 'text-muted-foreground hover:text-foreground',
                         )}
                       >
@@ -235,7 +235,7 @@ export function AttendancePicker({ rows, levelCode, groupCode, state, onChange, 
                         aria-pressed={isAbsent}
                         onClick={() => updateRow(index, { present: false, learning_method: null })}
                         className={cn(
-                          'focus-ring cursor-pointer rounded-lg px-2.5 py-1.5 font-medium transition-all',
+                          'focus-ring cursor-pointer whitespace-nowrap rounded-lg px-2 py-1 font-medium transition-all',
                           isAbsent
                             ? 'bg-rose-50 text-rose-700 ring-1 ring-inset ring-rose-200/90 dark:bg-rose-950/70 dark:text-rose-300 dark:ring-rose-800/70'
                             : 'text-muted-foreground hover:text-foreground',

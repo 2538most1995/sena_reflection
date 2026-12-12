@@ -65,8 +65,8 @@ export function DeleteDraftButton({ draft, disabled, onDeleted, onRefresh }: {
     setOpen(next)
   }}>
     <Dialog.Trigger asChild>
-      <Button type="button" variant="outline" size="sm" className="shrink-0 text-destructive hover:text-destructive" disabled={disabled}>
-        <Trash size={16} />ลบร่าง
+      <Button type="button" variant="outline" size="xs" className="shrink-0 text-destructive hover:text-destructive" disabled={disabled}>
+        <Trash size={13} />ลบร่าง
       </Button>
     </Dialog.Trigger>
     <Dialog.Portal>

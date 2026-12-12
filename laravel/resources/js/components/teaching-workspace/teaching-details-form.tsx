@@ -251,7 +251,7 @@ export function TeachingDetailsForm({
                   aria-expanded={dropdownOpen}
                   aria-haspopup="listbox"
                   className={cn(
-                    'flex h-10 w-full cursor-pointer items-center justify-between rounded-xl border border-input bg-card px-3.5 text-left text-sm text-foreground transition-[border-color,box-shadow] duration-150',
+                    'flex h-9 w-full cursor-pointer items-center justify-between rounded-xl border border-input bg-card px-3 text-left text-[13px] text-foreground transition-[border-color,box-shadow] duration-150',
                     'hover:border-primary/45 focus-visible:border-primary focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary/20',
                     (!selectableSubjects.length) && 'cursor-not-allowed opacity-50 bg-muted'
                   )}
@@ -292,7 +292,7 @@ export function TeachingDetailsForm({
                   <div
                     role="listbox" aria-label="รายวิชาหรือกิจกรรม"
                     className={cn(
-                      'absolute left-0 z-50 w-full min-w-[280px] rounded-xl border border-border bg-popover text-popover-foreground shadow-2xl',
+                      'absolute left-0 z-50 w-full rounded-xl border border-border bg-popover text-popover-foreground shadow-2xl',
                       openUpwards ? 'bottom-full mb-1.5' : 'top-full mt-1.5'
                     )}
                   >

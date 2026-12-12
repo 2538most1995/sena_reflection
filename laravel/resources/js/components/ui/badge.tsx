@@ -1,7 +1,7 @@
 import { cva, type VariantProps } from 'class-variance-authority'
 import { cn } from '@/lib/utils'
 
-const variants = cva('inline-flex items-center gap-1 rounded-full px-2.5 py-0.5 text-xs font-medium tracking-[-0.005em]', {
+const variants = cva('inline-flex items-center gap-1 whitespace-nowrap rounded-full px-2 py-0.5 text-[11px] font-medium leading-tight tracking-[-0.005em]', {
   variants: {
     variant: {
       default: 'bg-blue-50 text-blue-700 ring-1 ring-inset ring-blue-200/70 dark:bg-blue-950/60 dark:text-blue-300 dark:ring-blue-800/60',

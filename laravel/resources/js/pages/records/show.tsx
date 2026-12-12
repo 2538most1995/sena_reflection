@@ -46,6 +46,73 @@ export default function Show({ record }: { record: RecordRow }) {
       </div>
       <Card id="activity-images" className="h-fit scroll-mt-24"><CardHeader className="flex-row items-center justify-between"><CardTitle>รูปกิจกรรม</CardTitle><IconBadge tone="indigo" size="sm"><ImageSquare size={17} weight="duotone" /></IconBadge></CardHeader><CardContent>{record.images?.length ? <div className="grid grid-cols-2 gap-3">{record.images.map((image, index) => <ActivityImage key={image.view_url || `${image.file_path}-${index}`} recordId={record.id} image={image} index={index} />)}</div> : <div className="grid min-h-40 place-items-center rounded-2xl border border-dashed text-center text-sm text-muted-foreground">ยังไม่มีรูปภาพประกอบ</div>}</CardContent></Card>
     </div>
-    <Card className="mt-6"><CardHeader className="flex-row items-center justify-between"><CardTitle>รายชื่อนักศึกษา</CardTitle><Badge variant="outline" className="gap-1.5"><Student size={15} weight="duotone" className="text-primary" />{number(record.attendance?.length || 0)} คน</Badge></CardHeader><CardContent>{record.attendance?.length ? <div className="overflow-x-auto rounded-xl border border-border/80"><table className="w-full min-w-[700px] text-sm"><thead><tr className="border-b bg-muted/40 text-left text-xs font-semibold text-muted-foreground"><th className="px-4 py-3">รหัสนักศึกษา</th><th className="px-4 py-3">ชื่อ-สกุล</th><th className="px-4 py-3">กลุ่มเรียน</th><th className="px-4 py-3">สถานะ</th><th className="px-4 py-3">รูปแบบเรียน</th></tr></thead><tbody className="divide-y divide-border/60">{record.attendance.map((student) => <tr key={student.student_id} className="transition-colors hover:bg-muted/25"><td className="px-4 py-3 tabular-nums">{student.student_id}</td><td className="px-4 py-3 font-medium">{student.full_name}</td><td className="px-4 py-3 text-muted-foreground">{student.class_name || student.group_code || '-'}</td><td className="px-4 py-3"><Badge variant={student.present ? 'success' : 'outline'}>{student.present ? 'มาเรียน' : 'ขาดเรียน'}</Badge></td><td className="px-4 py-3">{student.learning_method || '-'}</td></tr>)}</tbody></table></div> : <div className="grid min-h-40 place-items-center rounded-2xl border border-dashed text-center"><div><IconBadge tone="slate" size="md" className="mx-auto"><Student size={20} weight="duotone" /></IconBadge><b className="mt-3 block text-sm">ยังไม่มีรายชื่อการเข้าเรียน</b><p className="mt-1 text-xs text-muted-foreground">เพิ่มรายชื่อได้จากหน้าแก้ไขบันทึก</p></div></div>}</CardContent></Card>
+    <Card className="mt-5">
+      <CardHeader className="flex-row items-center justify-between">
+        <CardTitle>รายชื่อนักศึกษา</CardTitle>
+        <Badge variant="outline" className="gap-1.5">
+          <Student size={14} weight="duotone" className="text-primary" />
+          {number(record.attendance?.length || 0)} คน
+        </Badge>
+      </CardHeader>
+      <CardContent>
+        {record.attendance?.length ? (
+          <>
+            <div className="hidden overflow-hidden rounded-xl border border-border/80 sm:block">
+              <table className="w-full border-collapse text-xs">
+                <thead>
+                  <tr className="border-b bg-muted/40 text-left text-[11px] font-semibold text-muted-foreground">
+                    <th className="px-3 py-2.5">นักศึกษา</th>
+                    <th className="px-3 py-2.5">กลุ่มเรียน</th>
+                    <th className="whitespace-nowrap px-3 py-2.5">สถานะ</th>
+                    <th className="whitespace-nowrap px-3 py-2.5">รูปแบบเรียน</th>
+                  </tr>
+                </thead>
+                <tbody className="divide-y divide-border/60">
+                  {record.attendance.map((student) => (
+                    <tr key={student.student_id} className="transition-colors hover:bg-muted/25">
+                      <td className="px-3 py-2.5">
+                        <b className="block font-medium text-foreground">{student.full_name}</b>
+                        <small className="block tabular-nums text-[10.5px] text-muted-foreground">{student.student_id}</small>
+                      </td>
+                      <td className="max-w-[200px] truncate px-3 py-2.5 text-muted-foreground">{student.class_name || student.group_code || '-'}</td>
+                      <td className="whitespace-nowrap px-3 py-2.5">
+                        <Badge variant={student.present ? 'success' : 'outline'}>{student.present ? 'มาเรียน' : 'ขาดเรียน'}</Badge>
+                      </td>
+                      <td className="whitespace-nowrap px-3 py-2.5">{student.learning_method || '-'}</td>
+                    </tr>
+                  ))}
+                </tbody>
+              </table>
+            </div>
+            <div className="grid gap-2 sm:hidden">
+              {record.attendance.map((student) => (
+                <div key={student.student_id} className="flex items-center justify-between gap-2 rounded-xl border border-border/80 bg-background/60 p-3 text-xs">
+                  <div className="min-w-0">
+                    <b className="block truncate font-medium text-foreground">{student.full_name}</b>
+                    <small className="block truncate tabular-nums text-[10.5px] text-muted-foreground">
+                      {student.student_id} · {student.class_name || student.group_code || '-'}
+                    </small>
+                  </div>
+                  <div className="flex shrink-0 flex-col items-end gap-1">
+                    <Badge variant={student.present ? 'success' : 'outline'}>{student.present ? 'มาเรียน' : 'ขาดเรียน'}</Badge>
+                    {student.learning_method && <small className="text-[10px] text-muted-foreground">{student.learning_method}</small>}
+                  </div>
+                </div>
+              ))}
+            </div>
+          </>
+        ) : (
+          <div className="grid min-h-36 place-items-center rounded-2xl border border-dashed text-center">
+            <div>
+              <IconBadge tone="slate" size="md" className="mx-auto">
+                <Student size={18} weight="duotone" />
+              </IconBadge>
+              <b className="mt-2.5 block text-xs font-semibold sm:text-sm">ยังไม่มีรายชื่อการเข้าเรียน</b>
+              <p className="mt-0.5 text-[11px] text-muted-foreground">เพิ่มรายชื่อได้จากหน้าแก้ไขบันทึก</p>
+            </div>
+          </div>
+        )}
+      </CardContent>
+    </Card>
   </AppShell>
 }

@@ -16,9 +16,9 @@ const iconBadgeVariants = cva(
         slate: 'border-border/70 bg-muted/70 text-muted-foreground',
       },
       size: {
-        sm: 'size-8 rounded-lg',
-        md: 'size-10 rounded-xl',
-        lg: 'size-11 rounded-2xl',
+        sm: 'size-7 rounded-lg',
+        md: 'size-9 rounded-xl',
+        lg: 'size-10 rounded-xl',
       },
     },
     defaultVariants: {

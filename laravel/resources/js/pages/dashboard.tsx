@@ -74,6 +74,13 @@ function levelBadgeVariant(level?: string | null): 'default' | 'indigo' | 'succe
   return 'secondary'
 }
 
+function shortLevelLabel(level?: string | null): string {
+  if (level === 'ประถมศึกษา') return 'ประถม'
+  if (level === 'มัธยมศึกษาตอนต้น') return 'ม.ต้น'
+  if (level === 'มัธยมศึกษาตอนปลาย') return 'ม.ปลาย'
+  return level || '-'
+}
+
 function Metric({
   label,
   value,
@@ -96,33 +103,33 @@ function Metric({
   return (
     <article
       className={cn(
-        'surface-elevated min-w-0 rounded-2xl border bg-card p-4 transition-all duration-150 sm:p-5',
+        'surface-elevated min-w-0 rounded-2xl border bg-card p-3.5 transition-all duration-150 sm:p-4',
         emphasized ? 'border-blue-200/90 ring-1 ring-blue-100/80 dark:border-blue-800/70 dark:ring-blue-950/70' : 'border-border/85',
       )}
     >
       <div className="flex items-center justify-between gap-2">
-        <span className="truncate text-xs font-medium text-muted-foreground sm:text-[13px]">{label}</span>
+        <span className="truncate text-[11.5px] font-medium text-muted-foreground sm:text-xs">{label}</span>
         <IconBadge tone={tone} size="sm">
-          <Icon size={17} weight="duotone" />
+          <Icon size={15} weight="duotone" />
         </IconBadge>
       </div>
-      <div className="mt-3 flex flex-wrap items-baseline gap-1.5 sm:mt-4 sm:gap-2">
-        <strong className={cn('text-2xl font-bold tracking-tight tabular-nums sm:text-[30px]', emphasized ? 'text-primary' : 'text-foreground')}>
+      <div className="mt-2.5 flex flex-wrap items-baseline gap-1 sm:mt-3 sm:gap-1.5">
+        <strong className={cn('text-xl font-bold tracking-tight tabular-nums sm:text-2xl', emphasized ? 'text-primary' : 'text-foreground')}>
           {value}
         </strong>
-        <span className="text-xs font-normal text-muted-foreground sm:text-sm">{unit}</span>
+        <span className="text-[11px] font-normal text-muted-foreground sm:text-xs">{unit}</span>
       </div>
       {typeof progress === 'number' ? (
-        <div className="mt-3 space-y-1.5">
+        <div className="mt-2.5 space-y-1">
           <div className="h-1.5 overflow-hidden rounded-full bg-muted" aria-hidden="true">
             <div className="h-full rounded-full bg-primary transition-[width] duration-300" style={{ width: `${Math.min(100, Math.max(0, progress))}%` }} />
           </div>
-          {detail && <p className="truncate text-[11px] text-muted-foreground">{detail}</p>}
+          {detail && <p className="truncate text-[10.5px] text-muted-foreground">{detail}</p>}
         </div>
       ) : detail ? (
-        <p className="mt-2 truncate text-[11px] text-muted-foreground">{detail}</p>
+        <p className="mt-1.5 truncate text-[10.5px] text-muted-foreground">{detail}</p>
       ) : (
-        <div className="mt-2 h-4" aria-hidden="true" />
+        <div className="mt-1.5 h-3.5" aria-hidden="true" />
       )}
     </article>
   )
@@ -178,52 +185,52 @@ function DraftWorkList({ drafts }: { drafts?: Props['drafts'] }) {
   const refreshDrafts = () => router.reload({ only: ['drafts'] })
 
   return (
-    <section className="surface-elevated mb-6 rounded-2xl border border-border/85 bg-card p-4 sm:p-5" aria-labelledby="draft-work-heading">
-      <div className="flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between">
-        <div className="flex items-center gap-3">
-          <IconBadge tone="amber" size="md">
-            <ClockCounterClockwise size={19} weight="duotone" />
+    <section className="surface-elevated mb-5 rounded-2xl border border-border/85 bg-card p-4" aria-labelledby="draft-work-heading">
+      <div className="flex flex-col gap-2.5 sm:flex-row sm:items-center sm:justify-between">
+        <div className="flex items-center gap-2.5">
+          <IconBadge tone="amber" size="sm">
+            <ClockCounterClockwise size={16} weight="duotone" />
           </IconBadge>
           <div>
-            <h2 id="draft-work-heading" className="text-sm font-semibold text-foreground">
+            <h2 id="draft-work-heading" className="text-[13px] font-semibold text-foreground">
               งานที่ทำค้างไว้
             </h2>
-            <p className="mt-0.5 text-xs text-muted-foreground">ร่างบันทึกบนเซิร์ฟเวอร์ กลับมาทำต่อจากอุปกรณ์เครื่องเดิมหรือเครื่องอื่นได้</p>
+            <p className="text-[11px] text-muted-foreground">ร่างบันทึกบนเซิร์ฟเวอร์ กลับมาทำต่อจากอุปกรณ์เครื่องเดิมหรือเครื่องอื่นได้</p>
           </div>
         </div>
         <Badge variant="warning" className="self-start sm:self-auto">
           {items.length} ฉบับร่าง
         </Badge>
       </div>
-      <div className="mt-4 grid gap-3 lg:grid-cols-3">
+      <div className="mt-3.5 grid gap-2.5 sm:grid-cols-2 lg:grid-cols-3">
         {items.slice(0, 6).map((draft) => {
           const scope = draft.scope || draft.payload?.scope || { tambon: '', year: '', semester: '', week: '', date: '' }
           const { completed, totalLevels } = draftProgress(draft)
           return (
-            <article key={draft.id} className="flex flex-col rounded-xl border border-border/80 bg-background/70 p-3.5 transition-colors hover:border-primary/30">
-              <div className="flex items-start justify-between gap-3">
+            <article key={draft.id} className="flex flex-col rounded-xl border border-border/80 bg-background/70 p-3 transition-colors hover:border-primary/30">
+              <div className="flex items-start justify-between gap-2">
                 <div>
-                  <b className="text-xs font-semibold text-foreground sm:text-sm">สัปดาห์ {scope.week || 'ยังไม่เลือก'}</b>
+                  <b className="text-xs font-semibold text-foreground">สัปดาห์ {scope.week || 'ยังไม่เลือก'}</b>
                   <p className="mt-0.5 text-[11px] text-muted-foreground">
                     ปี {scope.year} · ภาคเรียน {scope.semester}
                   </p>
                 </div>
-                <Badge variant={completed === totalLevels ? 'success' : 'warning'} className="text-[11px]">
+                <Badge variant={completed === totalLevels ? 'success' : 'warning'}>
                   {completed}/{totalLevels} ระดับ
                 </Badge>
               </div>
-              <div className="mt-3.5 h-1.5 overflow-hidden rounded-full bg-muted" aria-label={`ทำเสร็จ ${completed} จาก ${totalLevels} ระดับ`}>
+              <div className="mt-2.5 h-1.5 overflow-hidden rounded-full bg-muted" aria-label={`ทำเสร็จ ${completed} จาก ${totalLevels} ระดับ`}>
                 <div className="h-full rounded-full bg-primary transition-[width] duration-200" style={{ width: `${(completed / totalLevels) * 100}%` }} />
               </div>
-              <div className="mt-2.5 flex items-center justify-between gap-3 text-[11px] text-muted-foreground">
+              <div className="mt-2 flex items-center justify-between gap-2 text-[10.5px] text-muted-foreground">
                 <span>{scope.date || 'ยังไม่เลือกวันที่'}</span>
                 <span>{draft.images_count || 0} รูป</span>
               </div>
-              <div className="mt-3.5 flex flex-wrap items-center gap-2">
-                <Button asChild variant="outline" size="sm" className="flex-1 rounded-xl">
+              <div className="mt-3 flex flex-wrap items-center gap-1.5">
+                <Button asChild variant="outline" size="xs" className="flex-1">
                   <Link href={`/records/create?draft=${encodeURIComponent(draft.id)}`}>
                     ทำต่อจากร่างนี้
-                    <ArrowRight size={14} weight="bold" />
+                    <ArrowRight size={12} weight="bold" />
                   </Link>
                 </Button>
                 <DeleteDraftButton
@@ -273,37 +280,37 @@ function Filters({ filters, weeks, tambons, district, current }: { filters: Prop
   }
 
   return (
-    <div className="rounded-2xl border border-border/75 bg-muted/30 p-3.5 sm:p-4">
+    <div className="rounded-xl border border-border/75 bg-muted/30 p-3">
       <div className="flex items-center justify-between sm:hidden">
         <button
           type="button"
           onClick={() => setMobileOpen((prev) => !prev)}
-          className="flex items-center gap-2 text-xs font-semibold text-foreground focus-visible:outline-none"
+          className="flex items-center gap-1.5 text-xs font-semibold text-foreground focus-visible:outline-none"
           aria-expanded={mobileOpen}
         >
-          <Funnel size={15} className="text-primary" weight="duotone" />
+          <Funnel size={14} className="text-primary" weight="duotone" />
           <span>ตัวกรองข้อมูล</span>
           {activeCount > 0 && (
-            <Badge variant="default" className="px-2 py-0 text-[10px]">
+            <Badge variant="default" className="px-1.5 py-0 text-[10px]">
               {activeCount} ตัวกรอง
             </Badge>
           )}
         </button>
-        <Button type="button" variant="ghost" size="sm" className="h-8 px-2 text-xs text-muted-foreground hover:text-foreground" onClick={() => setMobileOpen((prev) => !prev)}>
+        <Button type="button" variant="ghost" size="xs" className="text-muted-foreground hover:text-foreground" onClick={() => setMobileOpen((prev) => !prev)}>
           {mobileOpen ? (
             <span className="flex items-center gap-1">
-              ซ่อน <CaretUp size={13} />
+              ซ่อน <CaretUp size={12} />
             </span>
           ) : (
             <span className="flex items-center gap-1">
-              เปิดตัวกรอง <CaretDown size={13} />
+              เปิดตัวกรอง <CaretDown size={12} />
             </span>
           )}
         </Button>
       </div>
 
-      <form onSubmit={apply} className={cn('pt-3 sm:pt-0', !mobileOpen && 'hidden sm:block')}>
-        <div className="grid grid-cols-1 gap-3 sm:grid-cols-2 md:grid-cols-3 xl:grid-cols-6">
+      <form onSubmit={apply} className={cn('pt-2.5 sm:pt-0', !mobileOpen && 'hidden sm:block')}>
+        <div className="grid grid-cols-1 gap-2.5 sm:grid-cols-2 md:grid-cols-3 xl:grid-cols-6">
           <FormField label="ช่วงข้อมูล">
             <NativeSelect
               value={data.scope}
@@ -373,21 +380,21 @@ function Filters({ filters, weeks, tambons, district, current }: { filters: Prop
 
           <FormField label="ค้นหารายวิชา" className={district ? 'sm:col-span-2 md:col-span-1 xl:col-span-1' : 'sm:col-span-2 md:col-span-2 xl:col-span-2'}>
             <div className="relative">
-              <MagnifyingGlass size={16} className="pointer-events-none absolute left-3 top-1/2 -translate-y-1/2 text-muted-foreground" />
-              <Input value={data.search} onChange={(event) => setData({ ...data, search: event.target.value })} className="pl-9" placeholder="ชื่อหรือรหัสวิชา" />
+              <MagnifyingGlass size={15} className="pointer-events-none absolute left-2.5 top-1/2 -translate-y-1/2 text-muted-foreground" />
+              <Input value={data.search} onChange={(event) => setData({ ...data, search: event.target.value })} className="pl-8" placeholder="ชื่อหรือรหัสวิชา" />
             </div>
           </FormField>
         </div>
 
-        <div className="mt-3.5 flex items-center justify-end gap-2 border-t border-border/60 pt-3">
+        <div className="mt-2.5 flex items-center justify-end gap-1.5 border-t border-border/60 pt-2.5">
           {hasAnyFilter && (
-            <Button type="button" variant="ghost" size="sm" onClick={reset} className="h-9 gap-1 rounded-xl text-xs text-muted-foreground hover:text-foreground">
-              <X size={14} />
+            <Button type="button" variant="ghost" size="sm" onClick={reset} className="text-muted-foreground hover:text-foreground">
+              <X size={13} />
               ล้างค่า
             </Button>
           )}
-          <Button type="submit" size="sm" className="h-9 gap-1.5 rounded-xl px-4 text-xs font-semibold">
-            <MagnifyingGlass size={14} weight="bold" />
+          <Button type="submit" size="sm" className="px-3.5 font-semibold">
+            <MagnifyingGlass size={13} weight="bold" />
             ค้นหา
           </Button>
         </div>
@@ -403,9 +410,9 @@ function AddGroupRecord({ group }: { group: WeekGroup }) {
   if (level && group.records.every((record) => record.level === level)) query.set('level', level)
 
   return (
-    <Button asChild variant="outline" size="sm" className="rounded-xl">
+    <Button asChild variant="outline" size="xs">
       <Link href={`/records/create?${query}`}>
-        <Plus size={14} weight="bold" />
+        <Plus size={12} weight="bold" />
         เพิ่มบันทึกกลุ่มในสัปดาห์นี้
       </Link>
     </Button>
@@ -450,16 +457,16 @@ function RecordsList({ records }: { records?: Paginated<RecordRow> | null }) {
 
   if (!recordList.length) {
     return (
-      <div className="grid min-h-56 place-items-center rounded-2xl border border-dashed border-border bg-muted/20 px-6 text-center">
+      <div className="grid min-h-48 place-items-center rounded-2xl border border-dashed border-border bg-muted/20 px-6 text-center">
         <div>
-          <IconBadge tone="blue" size="lg" className="mx-auto">
-            <Books size={24} weight="duotone" />
+          <IconBadge tone="blue" size="md" className="mx-auto">
+            <Books size={20} weight="duotone" />
           </IconBadge>
-          <b className="mt-3 block text-sm font-semibold text-foreground">ไม่พบรายการบันทึก</b>
-          <p className="mt-1 text-xs text-muted-foreground">เปลี่ยนตัวกรองหรือสร้างบันทึกรายสัปดาห์ใหม่</p>
-          <Button asChild size="sm" className="mt-4 rounded-xl">
+          <b className="mt-2.5 block text-xs font-semibold text-foreground sm:text-sm">ไม่พบรายการบันทึก</b>
+          <p className="mt-0.5 text-[11px] text-muted-foreground">เปลี่ยนตัวกรองหรือสร้างบันทึกรายสัปดาห์ใหม่</p>
+          <Button asChild size="sm" className="mt-3.5">
             <Link href="/records/create">
-              <Plus size={15} weight="bold" />
+              <Plus size={14} weight="bold" />
               สร้างบันทึกใหม่
             </Link>
           </Button>
@@ -470,36 +477,36 @@ function RecordsList({ records }: { records?: Paginated<RecordRow> | null }) {
 
   return (
     <>
-      <div className="mb-3.5 flex flex-wrap items-center justify-between gap-2 text-xs text-muted-foreground">
+      <div className="mb-3 flex flex-wrap items-center justify-between gap-2 text-[11.5px] text-muted-foreground">
         <div>
           แสดงรายการรายสัปดาห์: <b className="font-semibold text-foreground">{groups.length}</b> สัปดาห์ (รวม <b className="font-semibold text-foreground">{recordList.length}</b> บันทึก)
         </div>
-        <Button type="button" variant="ghost" size="sm" className="h-8 gap-1.5 rounded-xl text-xs text-muted-foreground hover:text-foreground" onClick={toggleAll}>
+        <Button type="button" variant="ghost" size="xs" className="gap-1 text-muted-foreground hover:text-foreground" onClick={toggleAll}>
           {allExpanded ? (
             <>
-              <CaretUp size={14} /> หุบระดับชั้นทั้งหมด
+              <CaretUp size={13} /> หุบระดับชั้นทั้งหมด
             </>
           ) : (
             <>
-              <CaretDown size={14} /> คลี่ดูระดับชั้นทั้งหมด
+              <CaretDown size={13} /> คลี่ดูระดับชั้นทั้งหมด
             </>
           )}
         </Button>
       </div>
 
-      {/* Desktop Minimal Data Table */}
-      <div className="hidden overflow-x-auto rounded-2xl border border-border/80 bg-card lg:block">
-        <table className="w-full min-w-[960px] border-collapse text-left text-sm">
+      {/* Desktop Minimal Data Table — Fits 100% without horizontal scroll on all desktop widths (1024px+) */}
+      <div className="hidden overflow-hidden rounded-2xl border border-border/80 bg-card lg:block">
+        <table className="w-full border-collapse text-left text-xs">
           <thead>
-            <tr className="border-b border-border/80 bg-muted/40 text-xs font-semibold text-muted-foreground">
-              <th className="px-4 py-3.5">สัปดาห์</th>
-              <th className="px-4 py-3.5">วันที่สอน</th>
-              <th className="px-4 py-3.5">ปี / ภาค</th>
-              <th className="px-4 py-3.5">ตำบล</th>
-              <th className="px-4 py-3.5">ระดับชั้นที่บันทึก</th>
-              <th className="px-4 py-3.5">การเข้าเรียนรวม</th>
-              <th className="px-4 py-3.5">รูปภาพรวม</th>
-              <th className="px-4 py-3.5 text-right">จัดการ</th>
+            <tr className="border-b border-border/80 bg-muted/40 text-[11px] font-semibold text-muted-foreground">
+              <th className="whitespace-nowrap px-3 py-2.5 xl:px-3.5">สัปดาห์</th>
+              <th className="whitespace-nowrap px-2.5 py-2.5 xl:px-3">วันที่สอน</th>
+              <th className="hidden whitespace-nowrap px-2.5 py-2.5 xl:table-cell xl:px-3">ปี / ภาค</th>
+              <th className="whitespace-nowrap px-2.5 py-2.5 xl:px-3">ตำบล</th>
+              <th className="whitespace-nowrap px-2.5 py-2.5 xl:px-3">ระดับชั้น</th>
+              <th className="whitespace-nowrap px-2.5 py-2.5 xl:px-3">การเข้าเรียน</th>
+              <th className="whitespace-nowrap px-2.5 py-2.5 xl:px-3">รูปภาพ</th>
+              <th className="whitespace-nowrap px-3 py-2.5 text-right xl:px-3.5">จัดการ</th>
             </tr>
           </thead>
           <tbody className="divide-y divide-border/60">
@@ -509,51 +516,57 @@ function RecordsList({ records }: { records?: Paginated<RecordRow> | null }) {
               return (
                 <Fragment key={group.key}>
                   <tr className="cursor-pointer transition-colors hover:bg-muted/35" onClick={() => toggleExpand(group.key)}>
-                    <td className="whitespace-nowrap px-4 py-3.5">
+                    <td className="whitespace-nowrap px-3 py-2.5 xl:px-3.5">
                       <Badge variant="default" className="font-semibold">
-                        {`สัปดาห์ที่ ${group.week}`}
+                        {`สัปดาห์ ${group.week}`}
                       </Badge>
+                      <small className="mt-0.5 block text-[10px] tabular-nums text-muted-foreground xl:hidden">
+                        ภาค {group.semester}/{group.year}
+                      </small>
                     </td>
-                    <td className="whitespace-nowrap px-4 py-3.5 text-xs font-medium text-foreground">{group.date ? thaiDate(group.date) : '-'}</td>
-                    <td className="whitespace-nowrap px-4 py-3.5">
-                      <b className="text-xs font-semibold tabular-nums text-foreground">{group.year}</b>
-                      <small className="block text-[11px] text-muted-foreground">ภาคเรียน {group.semester}</small>
+                    <td className="whitespace-nowrap px-2.5 py-2.5 text-[11.5px] font-medium tabular-nums text-foreground xl:px-3">
+                      {group.date ? thaiDate(group.date) : '-'}
                     </td>
-                    <td className="px-4 py-3.5 text-xs font-medium text-foreground">{group.tambonName}</td>
-                    <td className="px-4 py-3.5">
+                    <td className="hidden whitespace-nowrap px-2.5 py-2.5 xl:table-cell xl:px-3">
+                      <b className="text-[11.5px] font-semibold tabular-nums text-foreground">{group.year}</b>
+                      <small className="block text-[10px] text-muted-foreground">ภาคเรียน {group.semester}</small>
+                    </td>
+                    <td className="max-w-[110px] truncate px-2.5 py-2.5 text-[11.5px] font-medium text-foreground xl:max-w-[150px] xl:px-3" title={group.tambonName}>
+                      {group.tambonName}
+                    </td>
+                    <td className="px-2.5 py-2.5 xl:px-3">
                       <div className="flex flex-wrap items-center gap-1">
                         {[...new Set(group.records.map((record) => record.level || '-'))].map((level) => (
-                          <Badge key={level} variant={levelBadgeVariant(level)} className="text-[11px]">
-                            {level}
+                          <Badge key={level} variant={levelBadgeVariant(level)} title={level} className="px-2 py-0.5 text-[10.5px]">
+                            {shortLevelLabel(level)}
                           </Badge>
                         ))}
-                        <span className="ml-1 text-[11px] text-muted-foreground">({group.records.length})</span>
+                        <span className="text-[10.5px] tabular-nums text-muted-foreground">({group.records.length})</span>
                       </div>
                     </td>
-                    <td className="whitespace-nowrap px-4 py-3.5">
-                      <div className="flex items-center gap-2.5">
-                        <div className="h-1.5 w-16 overflow-hidden rounded-full bg-muted" aria-hidden="true">
+                    <td className="whitespace-nowrap px-2.5 py-2.5 xl:px-3">
+                      <div className="flex items-center gap-2">
+                        <div className="hidden h-1.5 w-12 overflow-hidden rounded-full bg-muted xl:block 2xl:w-16" aria-hidden="true">
                           <div className="h-full rounded-full bg-primary" style={{ width: `${groupRate}%` }} />
                         </div>
-                        <span className="text-xs font-semibold tabular-nums text-foreground">
+                        <span className="text-[11.5px] font-semibold tabular-nums text-foreground">
                           {number(group.totalPresent)}/{number(group.totalStudents)}
                           <span className="ml-1 font-normal text-muted-foreground">({groupRate}%)</span>
                         </span>
                       </div>
                     </td>
-                    <td className="whitespace-nowrap px-4 py-3.5 text-xs text-muted-foreground">
+                    <td className="whitespace-nowrap px-2.5 py-2.5 text-[11.5px] text-muted-foreground xl:px-3">
                       <span className="inline-flex items-center gap-1 tabular-nums">
-                        <ImageSquare size={14} weight="duotone" className="text-muted-foreground/80" />
-                        {group.totalImages} รูป
+                        <ImageSquare size={13} weight="duotone" className="text-muted-foreground/80" />
+                        {group.totalImages}
                       </span>
                     </td>
-                    <td className="px-4 py-3.5 text-right">
-                      <div className="flex items-center justify-end gap-1.5">
+                    <td className="whitespace-nowrap px-3 py-2.5 text-right xl:px-3.5">
+                      <div className="inline-flex items-center justify-end gap-1">
                         <Button
                           asChild
                           variant="outline"
-                          size="sm"
-                          className="h-8 gap-1.5 rounded-xl px-2.5 text-xs font-medium"
+                          size="xs"
                           onClick={(e) => e.stopPropagation()}
                           title={`พิมพ์ PDF สัปดาห์ที่ ${group.week}`}
                         >
@@ -561,15 +574,15 @@ function RecordsList({ records }: { records?: Paginated<RecordRow> | null }) {
                             href={appUrl(`/exports/browser-print?scope=week&year=${group.year}&semester=${group.semester}&week=${group.week}${group.records[0]?.tambon ? `&tambon=${group.records[0].tambon}` : ''}`)}
                             rel="noopener"
                           >
-                            <FilePdf size={15} weight="duotone" className="text-indigo-600 dark:text-indigo-400" />
-                            PDF สัปดาห์นี้
+                            <FilePdf size={14} weight="duotone" className="text-indigo-600 dark:text-indigo-400" />
+                            <span className="hidden 2xl:inline">PDF สัปดาห์นี้</span>
+                            <span className="2xl:hidden">PDF</span>
                           </Link>
                         </Button>
                         <Button
                           type="button"
                           variant={isExpanded ? 'secondary' : 'outline'}
-                          size="sm"
-                          className="h-8 gap-1.5 rounded-xl text-xs"
+                          size="xs"
                           onClick={(e) => {
                             e.stopPropagation()
                             toggleExpand(group.key)
@@ -577,11 +590,11 @@ function RecordsList({ records }: { records?: Paginated<RecordRow> | null }) {
                         >
                           {isExpanded ? (
                             <>
-                              <CaretUp size={14} /> ซ่อนระดับชั้น
+                              <CaretUp size={12} /> ซ่อน
                             </>
                           ) : (
                             <>
-                              <CaretDown size={14} /> ดูระดับชั้น ({group.records.length})
+                              <CaretDown size={12} /> ดู ({group.records.length})
                             </>
                           )}
                         </Button>
@@ -591,24 +604,24 @@ function RecordsList({ records }: { records?: Paginated<RecordRow> | null }) {
 
                   {isExpanded && (
                     <tr className="bg-muted/25">
-                      <td colSpan={8} className="p-3.5 sm:p-4">
-                        <div className="rounded-2xl border border-border/80 bg-card p-3.5 sm:p-4">
-                          <div className="mb-3 flex flex-wrap items-center justify-between gap-2">
+                      <td colSpan={8} className="p-2.5 sm:p-3">
+                        <div className="rounded-xl border border-border/80 bg-card p-3">
+                          <div className="mb-2.5 flex flex-wrap items-center justify-between gap-2">
                             <div className="flex items-center gap-2">
                               <Badge variant="default">สัปดาห์ที่ {group.week}</Badge>
                               <span className="text-xs font-semibold text-foreground">รายการบันทึก ({group.records.length})</span>
                             </div>
                             <AddGroupRecord group={group} />
                           </div>
-                          <div className="overflow-x-auto rounded-xl border border-border/80 bg-background/60">
-                            <table className="w-full border-collapse text-left text-sm">
+                          <div className="overflow-hidden rounded-xl border border-border/80 bg-background/60">
+                            <table className="w-full border-collapse text-left text-xs">
                               <thead>
-                                <tr className="border-b border-border/75 bg-muted/40 text-xs font-semibold text-muted-foreground">
-                                  <th className="px-3.5 py-2.5">ระดับชั้น</th>
-                                  <th className="px-3.5 py-2.5">รายวิชา</th>
-                                  <th className="px-3.5 py-2.5">การเข้าเรียน</th>
-                                  <th className="px-3.5 py-2.5">รูปภาพ</th>
-                                  <th className="px-3.5 py-2.5 text-right font-medium">
+                                <tr className="border-b border-border/75 bg-muted/40 text-[11px] font-semibold text-muted-foreground">
+                                  <th className="whitespace-nowrap px-3 py-2">ระดับชั้น</th>
+                                  <th className="px-3 py-2">รายวิชา</th>
+                                  <th className="whitespace-nowrap px-2.5 py-2">เข้าเรียน</th>
+                                  <th className="whitespace-nowrap px-2.5 py-2">รูป</th>
+                                  <th className="whitespace-nowrap px-3 py-2 text-right font-medium">
                                     <span className="sr-only">จัดการ</span>
                                   </th>
                                 </tr>
@@ -618,26 +631,30 @@ function RecordsList({ records }: { records?: Paginated<RecordRow> | null }) {
                                   const canDelete = district || (record.tambon && record.tambon === auth?.user?.tambon)
                                   return (
                                     <tr key={record.id} className="transition-colors hover:bg-muted/35">
-                                      <td className="whitespace-nowrap px-3.5 py-3">
-                                        <Badge variant={levelBadgeVariant(record.level)}>{record.level || '-'}</Badge>
+                                      <td className="whitespace-nowrap px-3 py-2.5">
+                                        <Badge variant={levelBadgeVariant(record.level)} title={record.level || '-'}>
+                                          {shortLevelLabel(record.level)}
+                                        </Badge>
                                       </td>
-                                      <td className="max-w-64 px-3.5 py-3">
-                                        <b className="block truncate text-xs font-semibold text-foreground">{record.subject}</b>
-                                        <small className="block truncate text-[11px] text-muted-foreground">{record.subject_code || 'ไม่ระบุรหัสวิชา'}</small>
-                                        <small className="block text-[11px] text-muted-foreground">{record.class_name || record.class_group_code}</small>
+                                      <td className="min-w-0 max-w-[210px] px-3 py-2.5 xl:max-w-[280px]">
+                                        <b className="block truncate text-xs font-semibold text-foreground" title={record.subject}>
+                                          {record.subject}
+                                        </b>
+                                        <small className="block truncate text-[10.5px] text-muted-foreground">
+                                          {[record.subject_code || 'ไม่ระบุรหัสวิชา', record.class_name || record.class_group_code].filter(Boolean).join(' · ')}
+                                        </small>
                                       </td>
-                                      <td className="whitespace-nowrap px-3.5 py-3 text-xs tabular-nums">
+                                      <td className="whitespace-nowrap px-2.5 py-2.5 text-[11.5px] tabular-nums">
                                         <b className="font-semibold text-foreground">
                                           {number(record.present)}/{number(record.total)}
                                         </b>
-                                        <span className="ml-1 text-[11px] text-muted-foreground">คน</span>
                                       </td>
-                                      <td className="whitespace-nowrap px-3.5 py-3 text-xs tabular-nums text-muted-foreground">{record.images_count || 0} รูป</td>
-                                      <td className="px-3.5 py-3 text-right">
-                                        <div className="flex items-center justify-end gap-1.5">
-                                          <Button asChild variant="outline" size="sm" className="h-8 w-8 rounded-xl p-0 text-muted-foreground hover:text-primary" title="ดูรายละเอียดบันทึก">
+                                      <td className="whitespace-nowrap px-2.5 py-2.5 text-[11.5px] tabular-nums text-muted-foreground">{record.images_count || 0}</td>
+                                      <td className="whitespace-nowrap px-3 py-2.5 text-right">
+                                        <div className="inline-flex items-center justify-end gap-1">
+                                          <Button asChild variant="outline" size="xs" className="size-7 px-0 text-muted-foreground hover:text-primary" title="ดูรายละเอียดบันทึก">
                                             <Link href={`/records/${record.id}`}>
-                                              <Eye size={16} weight="duotone" />
+                                              <Eye size={14} weight="duotone" />
                                               <span className="sr-only">ดูรายละเอียด</span>
                                             </Link>
                                           </Button>
@@ -645,38 +662,40 @@ function RecordsList({ records }: { records?: Paginated<RecordRow> | null }) {
                                           <Button
                                             asChild
                                             variant="outline"
-                                            size="sm"
-                                            className="h-8 gap-1.5 rounded-xl border-indigo-200/80 bg-indigo-50/70 px-2.5 text-xs font-semibold text-indigo-700 hover:bg-indigo-100/80 dark:border-indigo-900/70 dark:bg-indigo-950/50 dark:text-indigo-300"
+                                            size="xs"
+                                            className="border-indigo-200/80 bg-indigo-50/70 font-semibold text-indigo-700 hover:bg-indigo-100/80 dark:border-indigo-900/70 dark:bg-indigo-950/50 dark:text-indigo-300"
                                             title={`พิมพ์ PDF ${record.level || ''}`}
                                           >
                                             <a href={appUrl(`/records/${record.id}/browser-print`)} rel="noopener">
-                                              <FilePdf size={15} weight="duotone" />
-                                              พิมพ์ PDF
+                                              <FilePdf size={13} weight="duotone" />
+                                              <span className="hidden xl:inline">พิมพ์ PDF</span>
+                                              <span className="xl:hidden">PDF</span>
                                             </a>
                                           </Button>
 
                                           <Button
                                             asChild
                                             variant="outline"
-                                            size="sm"
-                                            className="h-8 gap-1.5 rounded-xl border-blue-200/80 bg-blue-50/70 px-2.5 text-xs font-semibold text-blue-700 hover:bg-blue-100/80 dark:border-blue-900/70 dark:bg-blue-950/50 dark:text-blue-300"
+                                            size="xs"
+                                            className="border-blue-200/80 bg-blue-50/70 font-semibold text-blue-700 hover:bg-blue-100/80 dark:border-blue-900/70 dark:bg-blue-950/50 dark:text-blue-300"
                                             title="จัดเอกสารก่อนพิมพ์"
                                           >
                                             <Link href={`/records/${record.id}/document`}>
-                                              <Printer size={15} weight="duotone" />
-                                              จัดเอกสาร
+                                              <Printer size={13} weight="duotone" />
+                                              <span className="hidden xl:inline">จัดเอกสาร</span>
+                                              <span className="xl:hidden">เอกสาร</span>
                                             </Link>
                                           </Button>
 
                                           <Button
                                             asChild
                                             variant="outline"
-                                            size="sm"
-                                            className="h-8 gap-1.5 rounded-xl border-emerald-200/80 bg-emerald-50/70 px-2.5 text-xs font-semibold text-emerald-700 hover:bg-emerald-100/80 dark:border-emerald-900/70 dark:bg-emerald-950/50 dark:text-emerald-300"
+                                            size="xs"
+                                            className="border-emerald-200/80 bg-emerald-50/70 font-semibold text-emerald-700 hover:bg-emerald-100/80 dark:border-emerald-900/70 dark:bg-emerald-950/50 dark:text-emerald-300"
                                             title="แก้ไขบันทึก"
                                           >
                                             <Link href={`/records/${record.id}/edit`}>
-                                              <NotePencil size={15} weight="duotone" />
+                                              <NotePencil size={13} weight="duotone" />
                                               แก้ไข
                                             </Link>
                                           </Button>
@@ -685,8 +704,8 @@ function RecordsList({ records }: { records?: Paginated<RecordRow> | null }) {
                                             <Button
                                               type="button"
                                               variant="outline"
-                                              size="sm"
-                                              className="h-8 gap-1.5 rounded-xl border-rose-200/80 bg-rose-50/70 px-2.5 text-xs font-semibold text-rose-700 hover:bg-rose-100/80 dark:border-rose-900/70 dark:bg-rose-950/50 dark:text-rose-300"
+                                              size="xs"
+                                              className="border-rose-200/80 bg-rose-50/70 font-semibold text-rose-700 hover:bg-rose-100/80 dark:border-rose-900/70 dark:bg-rose-950/50 dark:text-rose-300"
                                               disabled={deletingId === record.id}
                                               onClick={(e) => {
                                                 e.stopPropagation()
@@ -694,7 +713,7 @@ function RecordsList({ records }: { records?: Paginated<RecordRow> | null }) {
                                               }}
                                               title="ลบบันทึกหลังสอน"
                                             >
-                                              <Trash size={15} weight="duotone" />
+                                              <Trash size={13} weight="duotone" />
                                               ลบ
                                             </Button>
                                           )}
@@ -717,77 +736,76 @@ function RecordsList({ records }: { records?: Paginated<RecordRow> | null }) {
         </table>
       </div>
 
-      {/* Mobile Card List with Level Accordion */}
-      <div className="grid gap-3 lg:hidden">
+      {/* Mobile & Tablet Card List with Level Accordion — Zero horizontal scroll */}
+      <div className="grid gap-2.5 lg:hidden">
         {groups.map((group) => {
           const isExpanded = !!expandedKeys[group.key]
           const groupRate = group.totalStudents > 0 ? Math.min(100, Math.round((group.totalPresent / group.totalStudents) * 100)) : 0
           return (
-            <article key={group.key} className="surface-elevated rounded-2xl border border-border/85 bg-card p-4">
-              <div className="flex cursor-pointer items-start justify-between gap-3" onClick={() => toggleExpand(group.key)}>
+            <article key={group.key} className="surface-elevated rounded-2xl border border-border/85 bg-card p-3.5">
+              <div className="flex cursor-pointer items-start justify-between gap-2.5" onClick={() => toggleExpand(group.key)}>
                 <div className="min-w-0">
                   <div className="flex flex-wrap items-center gap-1.5">
                     <Badge variant="default" className="font-semibold">
-                      {`สัปดาห์ที่ ${group.week}`}
+                      {`สัปดาห์ ${group.week}`}
                     </Badge>
-                    <span className="text-xs text-muted-foreground">
+                    <span className="text-[11px] text-muted-foreground">
                       ปี {group.year} · ภาค {group.semester}
                     </span>
                   </div>
-                  <p className="mt-1.5 text-xs font-medium text-muted-foreground">
+                  <p className="mt-1 truncate text-[11.5px] font-medium text-muted-foreground">
                     {group.tambonName} {group.date ? `· ${thaiDate(group.date)}` : ''}
                   </p>
                 </div>
-                <div className="flex shrink-0 items-center gap-1.5">
-                  <Button asChild variant="outline" size="sm" className="h-8 gap-1 rounded-xl px-2.5 text-xs font-medium" onClick={(e) => e.stopPropagation()} title={`พิมพ์ PDF สัปดาห์ที่ ${group.week}`}>
+                <div className="flex shrink-0 items-center gap-1">
+                  <Button asChild variant="outline" size="xs" onClick={(e) => e.stopPropagation()} title={`พิมพ์ PDF สัปดาห์ที่ ${group.week}`}>
                     <Link
                       href={appUrl(`/exports/browser-print?scope=week&year=${group.year}&semester=${group.semester}&week=${group.week}${group.records[0]?.tambon ? `&tambon=${group.records[0].tambon}` : ''}`)}
                       rel="noopener"
                     >
-                      <FilePdf size={14} weight="duotone" className="text-indigo-600 dark:text-indigo-400" />
+                      <FilePdf size={13} weight="duotone" className="text-indigo-600 dark:text-indigo-400" />
                       PDF
                     </Link>
                   </Button>
                   <Button
                     type="button"
                     variant={isExpanded ? 'secondary' : 'outline'}
-                    size="sm"
-                    className="h-8 shrink-0 gap-1 rounded-xl px-2.5 text-xs"
+                    size="xs"
                     onClick={(e) => {
                       e.stopPropagation()
                       toggleExpand(group.key)
                     }}
                   >
-                    {isExpanded ? <CaretUp size={14} /> : <CaretDown size={14} />}
-                    {isExpanded ? 'ซ่อน' : `ระดับ (${group.records.length})`}
+                    {isExpanded ? <CaretUp size={12} /> : <CaretDown size={12} />}
+                    {isExpanded ? 'ซ่อน' : `ดู (${group.records.length})`}
                   </Button>
                 </div>
               </div>
 
-              <div className="mt-3 flex flex-wrap gap-1.5">
+              <div className="mt-2.5 flex flex-wrap gap-1">
                 {group.records.map((r) => (
-                  <Badge key={r.id} variant={levelBadgeVariant(r.level)} className="text-[11px]">
-                    {r.level}
+                  <Badge key={r.id} variant={levelBadgeVariant(r.level)} title={r.level}>
+                    {shortLevelLabel(r.level)}
                   </Badge>
                 ))}
               </div>
 
-              <div className="mt-3 grid grid-cols-2 gap-2 border-t border-border/60 pt-2.5 text-xs text-muted-foreground">
+              <div className="mt-2.5 grid grid-cols-2 gap-2 border-t border-border/60 pt-2 text-[11px] text-muted-foreground">
                 <div>
-                  มาเรียนรวม:{' '}
+                  มาเรียน:{' '}
                   <b className="font-semibold tabular-nums text-foreground">
                     {number(group.totalPresent)}/{number(group.totalStudents)} ({groupRate}%)
                   </b>
                 </div>
                 <div>
-                  รูปภาพรวม: <b className="font-semibold tabular-nums text-foreground">{group.totalImages} รูป</b>
+                  รูปภาพ: <b className="font-semibold tabular-nums text-foreground">{group.totalImages} รูป</b>
                 </div>
               </div>
 
               {isExpanded && (
-                <div className="mt-3.5 space-y-2.5 border-t border-border/60 pt-3">
+                <div className="mt-3 space-y-2 border-t border-border/60 pt-2.5">
                   <div className="flex flex-wrap items-center justify-between gap-2">
-                    <h4 className="text-xs font-semibold text-muted-foreground">รายการบันทึก ({group.records.length})</h4>
+                    <h4 className="text-[11px] font-semibold text-muted-foreground">รายการบันทึก ({group.records.length})</h4>
                     <AddGroupRecord group={group} />
                   </div>
                   {group.records.map((record) => {
@@ -796,29 +814,30 @@ function RecordsList({ records }: { records?: Paginated<RecordRow> | null }) {
                       <div key={record.id} className="rounded-xl border border-border/80 bg-muted/20 p-3">
                         <div className="flex items-start justify-between gap-2">
                           <div className="min-w-0">
-                            <Badge variant={levelBadgeVariant(record.level)} className="mb-1.5 text-[11px]">
-                              {record.level}
+                            <Badge variant={levelBadgeVariant(record.level)} className="mb-1" title={record.level}>
+                              {shortLevelLabel(record.level)}
                             </Badge>
-                            <b className="block truncate text-sm font-semibold text-foreground">{record.subject}</b>
-                            <small className="block truncate text-xs text-muted-foreground">{record.subject_code || 'ไม่ระบุรหัสวิชา'}</small>
-                            <small className="block text-xs text-muted-foreground">{record.class_name || record.class_group_code}</small>
+                            <b className="block truncate text-xs font-semibold text-foreground">{record.subject}</b>
+                            <small className="block truncate text-[11px] text-muted-foreground">
+                              {[record.subject_code || 'ไม่ระบุรหัสวิชา', record.class_name || record.class_group_code].filter(Boolean).join(' · ')}
+                            </small>
                           </div>
                         </div>
-                        <div className="mt-2 grid grid-cols-2 gap-2 text-xs text-muted-foreground">
-                          <div>
+                        <div className="mt-2 flex flex-wrap gap-x-4 gap-y-1 text-[11px] text-muted-foreground">
+                          <span>
                             มาเรียน:{' '}
                             <b className="font-semibold tabular-nums text-foreground">
                               {number(record.present)}/{number(record.total)} คน
                             </b>
-                          </div>
-                          <div>
+                          </span>
+                          <span>
                             รูปภาพ: <b className="font-semibold tabular-nums text-foreground">{record.images_count || 0} รูป</b>
-                          </div>
+                          </span>
                         </div>
-                        <div className="mt-3 flex flex-wrap items-center gap-1.5 border-t border-border/60 pt-2.5">
-                          <Button asChild variant="outline" size="sm" className="h-8 w-8 rounded-xl p-0 text-muted-foreground hover:text-primary" title="ดูรายละเอียดบันทึก">
+                        <div className="mt-2.5 flex flex-wrap items-center gap-1 border-t border-border/60 pt-2">
+                          <Button asChild variant="outline" size="xs" className="size-7 px-0 text-muted-foreground hover:text-primary" title="ดูรายละเอียดบันทึก">
                             <Link href={`/records/${record.id}`}>
-                              <Eye size={15} weight="duotone" />
+                              <Eye size={14} weight="duotone" />
                               <span className="sr-only">ดูรายละเอียด</span>
                             </Link>
                           </Button>
@@ -826,11 +845,11 @@ function RecordsList({ records }: { records?: Paginated<RecordRow> | null }) {
                           <Button
                             asChild
                             variant="outline"
-                            size="sm"
-                            className="h-8 flex-1 gap-1 rounded-xl border-indigo-200/80 bg-indigo-50/70 px-2.5 text-xs font-semibold text-indigo-700 dark:border-indigo-900/70 dark:bg-indigo-950/50 dark:text-indigo-300"
+                            size="xs"
+                            className="flex-1 border-indigo-200/80 bg-indigo-50/70 font-semibold text-indigo-700 dark:border-indigo-900/70 dark:bg-indigo-950/50 dark:text-indigo-300"
                           >
                             <a href={appUrl(`/records/${record.id}/browser-print`)} rel="noopener">
-                              <FilePdf size={14} weight="duotone" />
+                              <FilePdf size={13} weight="duotone" />
                               พิมพ์ PDF
                             </a>
                           </Button>
@@ -838,11 +857,11 @@ function RecordsList({ records }: { records?: Paginated<RecordRow> | null }) {
                           <Button
                             asChild
                             variant="outline"
-                            size="sm"
-                            className="h-8 flex-1 gap-1 rounded-xl border-blue-200/80 bg-blue-50/70 px-2.5 text-xs font-semibold text-blue-700 dark:border-blue-900/70 dark:bg-blue-950/50 dark:text-blue-300"
+                            size="xs"
+                            className="flex-1 border-blue-200/80 bg-blue-50/70 font-semibold text-blue-700 dark:border-blue-900/70 dark:bg-blue-950/50 dark:text-blue-300"
                           >
                             <Link href={`/records/${record.id}/document`}>
-                              <Printer size={14} weight="duotone" />
+                              <Printer size={13} weight="duotone" />
                               จัดเอกสาร
                             </Link>
                           </Button>
@@ -850,11 +869,11 @@ function RecordsList({ records }: { records?: Paginated<RecordRow> | null }) {
                           <Button
                             asChild
                             variant="outline"
-                            size="sm"
-                            className="h-8 gap-1 rounded-xl border-emerald-200/80 bg-emerald-50/70 px-2.5 text-xs font-semibold text-emerald-700 dark:border-emerald-900/70 dark:bg-emerald-950/50 dark:text-emerald-300"
+                            size="xs"
+                            className="border-emerald-200/80 bg-emerald-50/70 font-semibold text-emerald-700 dark:border-emerald-900/70 dark:bg-emerald-950/50 dark:text-emerald-300"
                           >
                             <Link href={`/records/${record.id}/edit`}>
-                              <NotePencil size={14} weight="duotone" />
+                              <NotePencil size={13} weight="duotone" />
                               แก้ไข
                             </Link>
                           </Button>
@@ -863,13 +882,13 @@ function RecordsList({ records }: { records?: Paginated<RecordRow> | null }) {
                             <Button
                               type="button"
                               variant="outline"
-                              size="sm"
-                              className="h-8 gap-1 rounded-xl border-rose-200/80 bg-rose-50/70 px-2.5 text-xs font-semibold text-rose-700 dark:border-rose-900/70 dark:bg-rose-950/50 dark:text-rose-300"
+                              size="xs"
+                              className="border-rose-200/80 bg-rose-50/70 font-semibold text-rose-700 dark:border-rose-900/70 dark:bg-rose-950/50 dark:text-rose-300"
                               disabled={deletingId === record.id}
                               onClick={() => handleDelete(record)}
                               title="ลบบันทึกหลังสอน"
                             >
-                              <Trash size={14} weight="duotone" />
+                              <Trash size={13} weight="duotone" />
                               ลบ
                             </Button>
                           )}
@@ -885,14 +904,14 @@ function RecordsList({ records }: { records?: Paginated<RecordRow> | null }) {
       </div>
 
       {Boolean(records?.last_page && records.last_page > 1 && Array.isArray(records?.links)) && (
-        <nav className="mt-5 flex flex-wrap justify-center gap-1" aria-label="แบ่งหน้า">
+        <nav className="mt-4 flex flex-wrap justify-center gap-1" aria-label="แบ่งหน้า">
           {records!.links.map((link, index) =>
             link.url ? (
-              <Button key={index} asChild variant={link.active ? 'default' : 'outline'} size="sm" className="h-9 rounded-xl">
+              <Button key={index} asChild variant={link.active ? 'default' : 'outline'} size="xs" className="min-w-8">
                 <Link href={link.url} preserveScroll dangerouslySetInnerHTML={{ __html: link.label }} />
               </Button>
             ) : (
-              <Button key={index} variant="outline" size="sm" disabled className="h-9 rounded-xl" dangerouslySetInnerHTML={{ __html: link.label }} />
+              <Button key={index} variant="outline" size="xs" disabled className="min-w-8" dangerouslySetInnerHTML={{ __html: link.label }} />
             ),
           )}
         </nav>
@@ -933,30 +952,30 @@ export default function Dashboard(props: Props) {
   return (
     <AppShell>
       <Head title="ภาพรวม" />
-      <div className="mb-6 flex flex-col gap-4 sm:flex-row sm:items-end sm:justify-between">
+      <div className="mb-4 flex flex-col gap-2 sm:mb-5 sm:flex-row sm:items-end sm:justify-between">
         <div className="min-w-0">
-          <div className="flex flex-wrap items-center gap-2.5">
-            <h1 className="text-2xl font-bold tracking-[-0.03em] text-foreground sm:text-[26px]">ภาพรวมบันทึกหลังการสอน</h1>
+          <div className="flex flex-wrap items-center gap-2">
+            <h1 className="text-lg font-bold tracking-[-0.025em] text-foreground sm:text-xl">ภาพรวมบันทึกหลังการสอน</h1>
             {props.activeTerm?.term && (
-              <Badge variant="default" className="gap-1.5 px-3 py-1 font-semibold">
-                <CalendarBlank size={13} weight="bold" />
+              <Badge variant="default" className="gap-1 px-2.5 py-0.5 font-semibold">
+                <CalendarBlank size={12} weight="bold" />
                 ภาคเรียน {props.activeTerm.term}
               </Badge>
             )}
             {props.activeTerm?.source === 'sdl' && (
-              <Badge variant="success" className="gap-1.5 px-2.5 py-1 font-medium">
+              <Badge variant="success" className="gap-1 px-2 py-0.5 font-medium">
                 <span className="size-1.5 rounded-full bg-emerald-500" aria-hidden="true" />
                 SDL เชื่อมต่อแล้ว
               </Badge>
             )}
           </div>
-          <p className="mt-1 text-sm text-muted-foreground">ติดตามรายการ ตรวจสอบการเข้าเรียน และส่งออกเอกสาร</p>
+          <p className="mt-0.5 text-xs text-muted-foreground">ติดตามรายการ ตรวจสอบการเข้าเรียน และส่งออกเอกสาร</p>
         </div>
       </div>
 
       <FlashMessages />
 
-      <section className="mb-6 grid grid-cols-2 gap-3 sm:gap-4 lg:grid-cols-4" aria-label="สรุปข้อมูล">
+      <section className="mb-5 grid grid-cols-2 gap-3 lg:grid-cols-4" aria-label="สรุปข้อมูล">
         <Metric label="รายการที่แสดง" value={number(summary.record_count)} unit="บันทึก" icon={BookOpenText} tone="blue" detail="รายการตามตัวกรองปัจจุบัน" />
         <Metric label="จำนวนสัปดาห์" value={number(summary.week_count)} unit="สัปดาห์" icon={CalendarDots} tone="indigo" detail="สัปดาห์ที่มีการบันทึก" />
         <Metric
@@ -986,19 +1005,19 @@ export default function Dashboard(props: Props) {
       <DraftWorkList drafts={props.drafts} />
 
       <Card>
-        <CardHeader className="gap-4 p-4 sm:p-6">
-          <div className="flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between">
+        <CardHeader className="gap-3">
+          <div className="flex flex-col gap-2 sm:flex-row sm:items-center sm:justify-between">
             <div>
-              <CardTitle className="text-base font-bold sm:text-lg">รายการบันทึกรายสัปดาห์</CardTitle>
-              <p className="mt-0.5 text-xs text-muted-foreground sm:text-sm">ค้นหา ตรวจสอบ แก้ไข และพิมพ์ข้อมูล</p>
+              <CardTitle>รายการบันทึกรายสัปดาห์</CardTitle>
+              <p className="mt-0.5 text-xs text-muted-foreground">ค้นหา ตรวจสอบ แก้ไข และพิมพ์ข้อมูล</p>
             </div>
-            <Badge variant="outline" className="self-start px-3 py-1 text-xs font-semibold sm:self-auto">
+            <Badge variant="outline" className="self-start px-2.5 py-0.5 font-semibold sm:self-auto">
               {number(totalRecords)} รายการ
             </Badge>
           </div>
           <Filters filters={props.filters} weeks={props.availableWeeks || []} tambons={props.tambonOptions || []} district={district} current={props.activeTerm} />
         </CardHeader>
-        <CardContent className="p-4 pt-0 sm:p-6 sm:pt-0">
+        <CardContent>
           <ExportPanel filters={props.filters} availableWeeks={props.availableWeeks} />
           <RecordsList records={props.records} />
         </CardContent>

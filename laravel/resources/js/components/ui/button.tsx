@@ -4,7 +4,7 @@ import { cva, type VariantProps } from 'class-variance-authority'
 import { cn } from '@/lib/utils'
 
 const buttonVariants = cva(
-  'inline-flex min-h-10 shrink-0 cursor-pointer items-center justify-center gap-2 whitespace-nowrap rounded-xl px-4 text-sm font-medium transition-[background-color,color,border-color,box-shadow,transform] duration-150 ease-out focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring/60 focus-visible:ring-offset-2 focus-visible:ring-offset-background disabled:pointer-events-none disabled:opacity-50 active:translate-y-px',
+  'inline-flex shrink-0 cursor-pointer items-center justify-center gap-1.5 whitespace-nowrap rounded-xl font-medium transition-[background-color,color,border-color,box-shadow,transform] duration-150 ease-out focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring/60 focus-visible:ring-offset-2 focus-visible:ring-offset-background disabled:pointer-events-none disabled:opacity-50 active:translate-y-px',
   {
     variants: {
       variant: {
@@ -14,7 +14,13 @@ const buttonVariants = cva(
         ghost: 'text-muted-foreground hover:bg-muted/80 hover:text-foreground',
         destructive: 'border border-transparent bg-destructive text-destructive-foreground shadow-[0_1px_2px_rgba(225,29,72,0.2)] hover:bg-destructive/92',
       },
-      size: { default: 'h-10', sm: 'h-9 min-h-9 rounded-lg px-3 text-xs', lg: 'h-11 rounded-xl px-5 text-sm font-semibold', icon: 'size-10 px-0' },
+      size: {
+        default: 'h-9 px-3.5 text-[13px]',
+        sm: 'h-8 rounded-lg px-2.5 text-xs',
+        xs: 'h-7 rounded-lg px-2 text-[11px]',
+        lg: 'h-10 rounded-xl px-4 text-[13px] font-semibold',
+        icon: 'size-9 px-0',
+      },
     },
     defaultVariants: { variant: 'default', size: 'default' },
   },
