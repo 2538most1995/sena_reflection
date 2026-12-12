@@ -16,7 +16,8 @@ import { findSignature, signers } from '@/lib/document-signatures'
 import { canvasPageDimensions, canvasPages, canvasPositionToPage, constrainObject, escapeHeaderText, objectAnchorAfterMove, objectCanvasTop, objectFlowOffset, snapMillimeters, type CanvasPage } from '@/lib/document-layout'
 import { hasDocumentContent, FormattingMarks, ObjectTextFlow, objectFlowKey, objectFlowAfterText, ParagraphFormatting, RecordTemplate, type FlowReservation } from './document-extensions'
 import { HorizontalRuler, HORIZONTAL_RULER_HEIGHT } from './horizontal-ruler'
-import { NativeTextSelection, nativeTextSelectionActive } from './document-native-selection'
+import { NativeTextSelection, nativeTextSelectionActive, type SelectedTextMenuRequest } from './document-native-selection'
+import { SelectedTextMenu } from './selected-text-menu'
 import { VerticalRuler, VERTICAL_RULER_GUTTER } from './vertical-ruler'
 
 export type { CanvasPage } from '@/lib/document-layout'
@@ -148,8 +149,8 @@ const canvasStyles = `
 @media print{.document-canvas [data-print-hidden],.document-object-toolbar,.document-resize-handle,.document-rotation-handle{display:none!important}.document-object.is-selected:after,.document-body-editor img.ProseMirror-selectednode,.document-body-editor .record-signature.ProseMirror-selectednode .record-signature-content{border:0!important;outline:0!important}.document-page{box-shadow:none!important}.document-body-editor{caret-color:transparent}.document-canvas.show-marks .document-formatting-mark:after,.document-canvas.show-marks .document-manual-page-break:after{display:none!important}}
 `
 
-function commonExtensions(marksInReadOnlyTextboxes = false) {
-  return [StarterKit.configure({ heading: { levels: [1, 2, 3] }, link: { openOnClick: false } }), NativeTextSelection, TextStyleKit, Highlight.configure({ multicolor: true }), Subscript, Superscript, TextAlign.configure({ types: ['heading', 'paragraph', 'recordSectionTitle', 'recordInfoCell'] }), ParagraphFormatting, FormattingMarks.configure({ renderWhenReadOnly: marksInReadOnlyTextboxes, deferUpdate: nativeTextSelectionActive }), RecordTemplate]
+function commonExtensions(onTextMenu: (request: SelectedTextMenuRequest) => void, marksInReadOnlyTextboxes = false) {
+  return [StarterKit.configure({ heading: { levels: [1, 2, 3] }, link: { openOnClick: false } }), NativeTextSelection.configure({ onTextMenu }), TextStyleKit, Highlight.configure({ multicolor: true }), Subscript, Superscript, TextAlign.configure({ types: ['heading', 'paragraph', 'recordSectionTitle', 'recordInfoCell'] }), ParagraphFormatting, FormattingMarks.configure({ renderWhenReadOnly: marksInReadOnlyTextboxes, deferUpdate: nativeTextSelectionActive }), RecordTemplate]
 }
 
 type ParagraphLocation = { id: string; position: number; nodeSize: number; top: number; bottom: number }
@@ -165,6 +166,8 @@ export function DocumentCanvas(props: DocumentCanvasProps) {
   const [paragraphVersion, setParagraphVersion] = useState(0)
   const [centerGuide, setCenterGuide] = useState(false)
   const [rulerEditor, setRulerEditor] = useState<Editor | null>(null)
+  const [textMenu, setTextMenu] = useState<SelectedTextMenuRequest | null>(null)
+  const closeTextMenu = useCallback(() => setTextMenu(null), [])
   const [marginPreview, setMarginPreview] = useState<{ margins: WebDocument['pageSettings']['margins']; minimumPages: number } | null>(null)
   const layoutRequest = useRef<number>(0)
   const layoutTick = useRef<() => void>(() => {})
@@ -181,7 +184,7 @@ export function DocumentCanvas(props: DocumentCanvasProps) {
     cancelAnimationFrame(layoutRequest.current)
     layoutRequest.current = requestAnimationFrame(() => layoutTick.current())
   }, [])
-  const extensions = useMemo(() => [...commonExtensions(), Image.configure({ inline: true, allowBase64: false }), TableKitPlus.configure({ table: { resizable: true, HTMLAttributes: { class: 'table-plus' } } }), ObjectTextFlow, PaginationPlus.configure({
+  const extensions = useMemo(() => [...commonExtensions(setTextMenu), Image.configure({ inline: true, allowBase64: false }), TableKitPlus.configure({ table: { resizable: true, HTMLAttributes: { class: 'table-plus' } } }), ObjectTextFlow, PaginationPlus.configure({
     pageWidth: physicalWidth, pageHeight: physicalHeight, pageGap: PAGE_GAP, pageGapBorderSize: 0,
     pageBreakBackground: '#eaf0f6', marginTop: marginPx.top, marginBottom: marginPx.bottom,
     marginLeft: marginPx.left, marginRight: marginPx.right,
@@ -452,12 +455,13 @@ export function DocumentCanvas(props: DocumentCanvasProps) {
         </div>)}
         <div className="document-editor-surface"><EditorContent editor={editor} /></div>
         <div className="document-object-layer">
-          {resolvedObjects.map(object => <FloatingObject key={object.id} object={object} selected={selectedObjectId === object.id} readOnly={readOnly} zoom={zoom} grid={showGrid} pageSettings={settings} onChange={(changes, options) => changeObject(object.id, changes, options)} onSelect={() => callbacks.current.onSelectObject(object.id)} onEditor={active => { callbacks.current.onEditor(active || editor); setRulerEditor(active || editor) }} onDelete={() => deleteObject(object.id)} onDuplicate={() => duplicateObject(object.id)} onGuide={setCenterGuide} />)}
+          {resolvedObjects.map(object => <FloatingObject key={object.id} object={object} selected={selectedObjectId === object.id} readOnly={readOnly} zoom={zoom} grid={showGrid} pageSettings={settings} onChange={(changes, options) => changeObject(object.id, changes, options)} onSelect={() => callbacks.current.onSelectObject(object.id)} onEditor={active => { callbacks.current.onEditor(active || editor); setRulerEditor(active || editor) }} onDelete={() => deleteObject(object.id)} onDuplicate={() => duplicateObject(object.id)} onGuide={setCenterGuide} onTextMenu={setTextMenu} />)}
         </div>
         <div data-signature-layer />
         {centerGuide && <div className="document-alignment-guide" data-print-hidden style={{ left: physicalWidth / 2 }} />}
       </div>
     </div>
+    {textMenu && !readOnly && <SelectedTextMenu request={textMenu} defaultFontSize={settings.fontSize || 16} onClose={closeTextMenu} />}
   </div>
 }
 
@@ -470,6 +474,7 @@ function textboxPlainText(content: DocumentObject['content']): string {
 type FloatingObjectProps = {
   object: ResolvedObject; selected: boolean; readOnly: boolean; zoom: number; grid: boolean; pageSettings: WebDocument['pageSettings']
   onChange: (changes: Partial<DocumentObject>, options?: { historyBoundary?: boolean }) => void; onSelect: () => void; onEditor: (editor: Editor | null) => void; onDelete: () => void; onDuplicate: () => void; onGuide: (visible: boolean) => void
+  onTextMenu: (request: SelectedTextMenuRequest) => void
 }
 
 function FloatingObject(props: FloatingObjectProps) {
@@ -482,7 +487,7 @@ function FloatingObject(props: FloatingObjectProps) {
   const [interacting, setInteracting] = useState(false)
   const lastContent = useRef(JSON.stringify(object.content))
   const textbox = useEditor({
-    extensions: commonExtensions(!readOnly), content: hasDocumentContent(object.content), editable: false,
+    extensions: commonExtensions(request => latest.current.onTextMenu(request), !readOnly), content: hasDocumentContent(object.content), editable: false,
     immediatelyRender: false, shouldRerenderOnTransaction: false,
     editorProps: { attributes: { class: 'document-textbox-editor', lang: 'th', 'aria-label': 'ข้อความในกล่องข้อความ' } },
     onUpdate: ({ editor, transaction }) => { const content = editor.getJSON(); lastContent.current = JSON.stringify(content); latest.current.onChange({ content }, transaction.getMeta('documentGestureBoundary') ? { historyBoundary: true } : undefined) },

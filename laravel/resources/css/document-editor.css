@@ -53,4 +53,40 @@
   .de-command-label-compact { display: inline; }
 }
 
-@media print { .de-action-bar { display: none !important; } }
+.de-text-menu {
+  position: fixed;
+  z-index: 55;
+  display: grid;
+  width: min(235px, calc(100vw - 16px));
+  max-height: calc(100dvh - 16px);
+  overflow: auto;
+  padding: 5px;
+  border: 1px solid #dbe3ee;
+  border-radius: 10px;
+  background: #fff;
+  box-shadow: 0 10px 28px #0f172a24;
+  color: #172033;
+  font: 500 13px/1.4 Anuphan, 'Noto Sans Thai', sans-serif;
+}
+.de-text-menu > :is(button, label) {
+  display: flex;
+  min-height: 38px;
+  align-items: center;
+  gap: 9px;
+  padding: 4px 8px;
+  border-radius: 5px;
+  text-align: left;
+}
+.de-text-menu > button { cursor: pointer; }
+.de-text-menu > button:hover,
+.de-text-menu > button:focus-visible,
+.de-text-menu > button[aria-pressed=true] { background: #eff6ff; color: #1d4ed8; }
+.de-text-menu > button:focus-visible { outline: 2px solid #93c5fd; outline-offset: -2px; }
+.de-text-menu > label > span { flex: 1; }
+.de-text-menu > label > input[type=color] { width: 30px; height: 26px; padding: 2px; border: 1px solid #cbd5e1; border-radius: 5px; cursor: pointer; }
+.de-text-menu select { height: 30px; padding-left: 6px; font-size: 12px; }
+.de-text-menu > .de-text-menu-delete { margin-top: 3px; border-top: 1px solid #e2e8f0; color: #b91c1c; }
+.de-text-menu > .de-text-menu-delete:hover,
+.de-text-menu > .de-text-menu-delete:focus-visible { background: #fef2f2; color: #991b1b; }
+
+@media print { .de-action-bar, .de-text-menu { display: none !important; } }

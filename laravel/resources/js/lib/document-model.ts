@@ -1,5 +1,7 @@
 import type { JSONContent } from '@tiptap/core'
 
+export const documentFontSizes = [8, 10, 12, 14, 16, 18, 20, 24, 28, 32, 36, 48, 72] as const
+
 export type PageSettings = {
   size: 'A4' | 'A3' | 'Letter'
   orientation: 'portrait' | 'landscape'

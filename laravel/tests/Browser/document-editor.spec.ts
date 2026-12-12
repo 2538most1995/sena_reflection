@@ -436,6 +436,115 @@ test.describe('Web document editor against an isolated Laravel fixture', () => {
     expect(persisted.objects[0]).toMatchObject({ anchor: { kind: 'paragraph', id: 'nested-photo-heading', offsetY: 16 } })
   })
 
+  test('dragging from visual line starts selects Thai text and the right-click menu edits only that selection', async ({ page }) => {
+    const first = 'ผลการจัดการเรียนรู้'
+    const second = 'ผู้เรียนวัดความยาว'
+    const third = 'ข้อความอีกบรรทัด'
+    await createDocument(page, { type: 'doc', content: [
+      { type: 'recordBody', attrs: { firstIndent: 54 }, content: [
+        { type: 'paragraph', attrs: { id: 'menu-selection-lines' }, content: [
+          { type: 'text', text: first }, { type: 'hardBreak' },
+          { type: 'text', text: second }, { type: 'hardBreak' }, { type: 'text', text: third },
+        ] },
+        { type: 'paragraph', attrs: { id: 'menu-selection-wrapped' }, content: [{ type: 'text', text: 'ABCDEFGHIJKLMNOPQRSTUVWXYZ'.repeat(5) }] },
+      ] },
+    ] })
+    const paragraph = page.locator('[data-paragraph-id="menu-selection-lines"]')
+    const zoom = page.getByRole('slider', { name: 'ซูมเอกสาร', exact: true })
+    const menu = page.getByRole('dialog', { name: 'จัดรูปแบบข้อความที่เลือก' })
+    const sizedText = paragraph.locator('span[style*="font-size"]:not([data-formatting-mark])')
+    const selection = () => page.evaluate(() => window.getSelection()?.toString())
+    const lineBounds = (line: string) => paragraph.evaluate((element, text) => {
+      const walker = window.document.createTreeWalker(element, NodeFilter.SHOW_TEXT)
+      for (let node = walker.nextNode(); node; node = walker.nextNode()) {
+        const start = node.textContent?.indexOf(text) ?? -1
+        if (start === -1) continue
+        const range = window.document.createRange()
+        range.setStart(node, start)
+        range.setEnd(node, start + text.length)
+        return range.getBoundingClientRect().toJSON() as { left: number; right: number; top: number; bottom: number }
+      }
+      throw new Error('Selection text not found')
+    }, line)
+    const dragLine = async (line: string, reverse = false) => {
+      await paragraph.scrollIntoViewIfNeeded()
+      const { left, right, top, bottom } = await lineBounds(line)
+      const y = (top + bottom) / 2
+      await page.mouse.move(reverse ? right + 8 : left - 12, y)
+      await page.mouse.down()
+      await page.mouse.move(reverse ? left - 12 : right + 8, y, { steps: 10 })
+      await page.mouse.up()
+      await expect.poll(selection).toBe(line)
+    }
+    await page.getByRole('tab', { name: 'ตรวจทาน', exact: true }).click()
+    const marks = page.getByRole('button', { name: 'แสดงอักขระ', exact: true })
+    for (const scale of ['0.5', '1', '1.5']) {
+      await zoom.fill(scale)
+      await page.evaluate(() => window.document.fonts.ready)
+      await dragLine(first)
+      await dragLine(second, scale === '1.5')
+      if (scale === '0.5') await marks.click()
+    }
+
+    const openMenu = async () => {
+      const bounds = await lineBounds(second)
+      await page.mouse.click((bounds.left + bounds.right) / 2, (bounds.top + bounds.bottom) / 2, { button: 'right' })
+      await expect(menu).toBeVisible()
+    }
+    await openMenu()
+    await menu.getByRole('button', { name: 'ตัวหนา', exact: true }).click()
+    await expect(paragraph.locator('strong')).toHaveText(second)
+    await expect.poll(selection).toBe(second)
+    await openMenu()
+    await menu.getByLabel('สีตัวอักษร', { exact: true }).fill('#dc2626')
+    await expect(paragraph.locator('span[style*="color"]')).toHaveText(second)
+    await openMenu()
+    await menu.getByLabel('ขนาดตัวอักษร', { exact: true }).selectOption('28')
+    await expect(sizedText).toHaveAttribute('style', /font-size: 28pt/)
+    await expect(sizedText).toHaveText(second)
+    await saved(page)
+    await page.reload()
+    await expect(paragraph.locator('strong')).toHaveText(second)
+    await expect(sizedText).toHaveText(second)
+    await zoom.fill('1')
+    const wrapped = page.locator('[data-paragraph-id="menu-selection-wrapped"]')
+    await wrapped.scrollIntoViewIfNeeded()
+    const visualRow = await wrapped.evaluate(element => {
+      const text = window.document.createTreeWalker(element, NodeFilter.SHOW_TEXT).nextNode() as Text
+      const range = window.document.createRange()
+      range.setStart(text, 0); range.setEnd(text, 1)
+      const initialTop = range.getBoundingClientRect().top
+      for (let index = 1; index < text.length - 5; index++) {
+        range.setStart(text, index); range.setEnd(text, index + 1)
+        const rect = range.getBoundingClientRect()
+        if (rect.top <= initialTop + 1) continue
+        range.setEnd(text, index + 5)
+        return { left: rect.left, right: range.getBoundingClientRect().right, y: (rect.top + rect.bottom) / 2, text: range.toString() }
+      }
+      throw new Error('Expected a second visual row')
+    })
+    await page.mouse.move(visualRow.left - 10, visualRow.y)
+    await page.mouse.down()
+    await page.mouse.move(visualRow.right - 0.2, visualRow.y, { steps: 8 })
+    await page.mouse.up()
+    await expect.poll(selection).toBe(visualRow.text)
+    await dragLine(second)
+    await page.keyboard.press('Shift+F10')
+    await expect(menu).toBeVisible()
+    await page.keyboard.press('Escape')
+    await expect(menu).toHaveCount(0)
+    await expect.poll(selection).toBe(second)
+    await openMenu()
+    await menu.getByRole('button', { name: 'ลบข้อความที่เลือก' }).click()
+    await expect(paragraph).toHaveText(first + third)
+    await dragLine(first)
+    await page.keyboard.press('Backspace')
+    await expect(paragraph).toHaveText(third)
+    await saved(page)
+    await page.reload()
+    await expect(paragraph).toHaveText(third)
+  })
+
   test('formatting marks include blank Enter lines, headings, cells and signatures without changing content or print layout', async ({ page }, testInfo) => {
     const document = await createDocument(page, { type: 'doc', content: [
       { type: 'heading', attrs: { level: 2 }, content: [{ type: 'text', text: 'หัวข้อทั่วไป' }] },
