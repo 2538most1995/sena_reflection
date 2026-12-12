@@ -929,7 +929,7 @@ test.describe('Web document editor against an isolated Laravel fixture', () => {
     await writeFile('output/pdf/learning-center-server.pdf', serverPdf)
   })
 
-  test('three independent signature images survive draft finalization and only enabled images are exported', async ({ page }, testInfo) => {
+  test('three independent signature images survive draft finalization and resize with the mouse before export', async ({ page }, testInfo) => {
     test.setTimeout(120_000)
     const created = await api<{ data: { draft: { id: string; lock_version: number } } }>(page, 'POST', '/teaching-drafts', { payload: {
       scope: { tambon: 'workflow-tambon', year: '2569', semester: '2', week: 17, date: '2026-11-12' },
@@ -979,17 +979,63 @@ test.describe('Web document editor against an isolated Laravel fixture', () => {
     await supervisor.getByRole('switch').click()
     await dialog.getByRole('button', { name: 'เสร็จแล้ว' }).click()
     await saved(page)
+    const director = pictures.last()
+    const width = () => director.getAttribute('width').then(Number)
+    const height = () => director.getAttribute('height').then(Number)
+    const original = { width: await width(), height: await height() }
+    const teacherWidth = await pictures.first().getAttribute('width')
+    const resize = page.getByRole('button', { name: 'ย่อหรือขยายรูปลายเซ็นที่ 3', exact: true })
+    const zoom = page.getByRole('slider', { name: 'ซูมเอกสาร', exact: true })
+    const drag = async (factor: number, scale: number, cancel = false) => {
+      const before = { width: await width(), height: await height() }
+      await resize.scrollIntoViewIfNeeded()
+      const handle = (await resize.boundingBox())!
+      const startX = handle.x + handle.width / 2
+      const startY = handle.y + handle.height / 2
+      await page.mouse.move(startX, startY)
+      await page.mouse.down()
+      await page.mouse.move(startX + before.width * (factor - 1) * scale / 2, startY + before.height * (factor - 1) * scale, { steps: 6 })
+      await expect.poll(width).toBeCloseTo(Math.round(before.width * factor), -1)
+      await expect.poll(height).toBeCloseTo(Math.round(before.height * factor), -1)
+      if (cancel) await page.keyboard.press('Escape')
+      await page.mouse.up()
+    }
+    await zoom.fill('0.5')
+    await drag(1.5, 0.5, true)
+    expect(await width()).toBe(original.width)
+    expect(await height()).toBe(original.height)
+    await drag(1.9, 0.5)
+    const expanded = await width()
+    expect(expanded).toBeGreaterThan(144)
+    await zoom.fill('1')
+    await drag(0.8, 1)
+    const resized = { width: await width(), height: await height() }
+    expect(resized.width).toBeLessThan(expanded)
+    expect(resized.width / resized.height).toBeCloseTo(original.width / original.height, 1)
+    await page.getByRole('button', { name: 'ย้อนกลับ', exact: true }).click()
+    await expect.poll(width).toBe(expanded)
+    await page.getByRole('button', { name: 'ทำซ้ำ', exact: true }).click()
+    await expect.poll(width).toBe(resized.width)
+    await saved(page)
+    await page.reload()
+    await expect(director).toHaveAttribute('width', String(resized.width))
+    await expect(director).toHaveAttribute('height', String(resized.height))
+    await expect(pictures.first()).toHaveAttribute('width', teacherWidth!)
     const downloadPromise = page.waitForEvent('download')
     await page.getByRole('button', { name: 'DOCX', exact: true }).click()
     const download = await downloadPromise
     const archive = await JSZip.loadAsync(await readFile((await download.path())!))
     const xml = await archive.file('word/document.xml')!.async('string')
     expect(xml.match(/<w:drawing>/g)).toHaveLength(2)
+    expect(xml).toContain(`<wp:extent cx="${resized.width * 9525}" cy="${resized.height * 9525}"`)
 
     const verification = await page.context().newPage()
     await verification.goto(`/records/${recordId}/browser-print`)
     await expect(verification.locator('body')).toHaveAttribute('data-document-print-ready', 'true', { timeout: 25_000 })
     await expect(verification.locator('.record-signature-image')).toHaveCount(2)
+    await expect(verification.locator('.record-signature-image').last()).toHaveAttribute('width', String(resized.width))
+    await expect(verification.locator('.record-signature-image').last()).toHaveCSS('height', `${resized.height}px`)
+    await expect(verification.locator('.record-signature-resize-handle:visible')).toHaveCount(0)
     await expect(verification.locator('.record-signature[data-record-index="2"]')).toContainText('หัวหน้างาน')
     await verification.close()
     const server = await page.request.get(`/records/${recordId}/print`, { headers: { Accept: 'application/pdf' }, timeout: 60_000 })

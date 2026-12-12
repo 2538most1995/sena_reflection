@@ -470,10 +470,13 @@ async function recordBlocks(node: JSONContent, context: Context): Promise<Block[
   if (node.type === 'recordSignature') {
     const width = Math.max(1, Math.min(contentWidth(context), pxToTwips(numberValue(attrs.width, 430))))
     const children = childrenOf(node)
+    const imageWidth = numberValue(attrs.imageWidth, 144) || 144
+    const imageHeight = numberValue(attrs.imageHeight, 44) || 44
+    const imageScale = Math.min(1, Math.max(1, width / pxToTwips(1) - 16) / imageWidth)
     const signature: JSONContent[] = attrs.signatureEnabled && attrs.src ? [{
       type: 'paragraph',
       attrs: { textAlign: 'center' },
-      content: [{ type: 'image', attrs: { src: attrs.src, assetId: attrs.assetId, width: attrs.imageWidth || 144, height: attrs.imageHeight || 44, alt: 'ลายเซ็น' } }],
+      content: [{ type: 'image', attrs: { src: attrs.src, assetId: attrs.assetId, width: imageWidth * imageScale, height: imageHeight * imageScale, alt: 'ลายเซ็น' } }],
     }] : []
     const blocks = await convertBlocks([...signature, ...children], {
       ...context, availableWidth: width,

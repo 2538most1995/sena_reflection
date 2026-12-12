@@ -393,6 +393,9 @@ export function signatureMoveTransaction(state: EditorState, position: number, x
   return closeHistory(state.tr).setNodeMarkup(position, undefined, { ...node.attrs, offsetX, offsetY }).setMeta('documentGestureBoundary', true)
 }
 
+const signatureImageMaxWidth = 560
+const signatureImageMaxHeight = 240
+
 export const RecordSignature = Node.create({
   name: 'recordSignature', group: 'block', content: 'block+', defining: true,
   addAttributes() { return {
@@ -420,11 +423,20 @@ export const RecordSignature = Node.create({
       box.className = 'record-signature-content'
       const contentDOM = document.createElement('div')
       contentDOM.className = 'record-signature-box'
+      const imageFrame = document.createElement('div')
+      imageFrame.className = 'record-signature-image-frame'
+      imageFrame.contentEditable = 'false'
       const image = document.createElement('img')
       image.className = 'record-signature-image'
       image.contentEditable = 'false'
       image.draggable = false
       image.alt = 'ลายเซ็น'
+      const resizeHandle = document.createElement('button')
+      resizeHandle.type = 'button'
+      resizeHandle.className = 'record-signature-resize-handle'
+      resizeHandle.dataset.printHidden = 'true'
+      resizeHandle.title = 'ลากมุมเพื่อย่อหรือขยาย · ใช้ปุ่มลูกศรเพื่อปรับขนาด'
+      imageFrame.append(image, resizeHandle)
       const handle = document.createElement('button')
       handle.type = 'button'
       handle.className = 'record-signature-move-handle'
@@ -434,10 +446,28 @@ export const RecordSignature = Node.create({
       let dragging = false
       let offsetX = 0, offsetY = 0, originalY = 0, scale = 1
       let interaction: { stop: () => void } | null = null
+      let resize: { pointerId: number; clientX: number; clientY: number; zoom: number; width: number; height: number } | null = null
       box.append(handle, contentDOM)
       dom.append(box)
+      const renderImageSize = (width: number, height: number) => {
+        image.width = width
+        image.height = height
+        imageFrame.style.width = `${width}px`
+        image.style.aspectRatio = `${width} / ${height}`
+      }
+      const restoreImageSize = () => renderImageSize(Number(currentNode.attrs.imageWidth) || 144, Number(currentNode.attrs.imageHeight) || 44)
+      const stopResize = () => {
+        if (!resize) return
+        const { pointerId } = resize
+        resize = null
+        imageFrame.classList.remove('is-resizing')
+        if (resizeHandle.hasPointerCapture(pointerId)) resizeHandle.releasePointerCapture(pointerId)
+        restoreImageSize()
+      }
       const update = (next: ProseMirrorNode) => {
         if (next.type.name !== 'recordSignature') return false
+        if (resize && (next.attrs.src !== currentNode.attrs.src || !next.attrs.signatureEnabled ||
+          next.attrs.imageWidth !== currentNode.attrs.imageWidth || next.attrs.imageHeight !== currentNode.attrs.imageHeight)) stopResize()
         currentNode = next
         for (const [attribute, value] of Object.entries(HTMLAttributes)) {
           if (attribute !== 'class' && attribute !== 'style' && value !== null && value !== undefined) dom.setAttribute(attribute, String(value))
@@ -451,19 +481,96 @@ export const RecordSignature = Node.create({
         box.style.width = `${Number(next.attrs.width) || 430}px`
         if (!dragging) box.style.transform = `translateX(${Number(next.attrs.offsetX) || 0}px)`
         if (next.attrs.signatureEnabled && next.attrs.src) {
-          image.width = Number(next.attrs.imageWidth) || 144
-          image.height = Number(next.attrs.imageHeight) || 44
+          if (!resize) restoreImageSize()
           if (image.getAttribute('src') !== next.attrs.src) image.src = next.attrs.src
-          if (!image.parentElement) box.insertBefore(image, contentDOM)
+          if (!imageFrame.parentElement) box.insertBefore(imageFrame, contentDOM)
         } else {
-          image.remove()
+          imageFrame.remove()
           image.removeAttribute('src')
         }
+        resizeHandle.setAttribute('aria-label', `ย่อหรือขยายรูปลายเซ็นที่ ${next.attrs.index}`)
         handle.title = `ลากเพื่อย้ายลายเซ็นที่ ${next.attrs.index} · ลูกศรขยับ 1 px · Shift 10 px`
         handle.setAttribute('aria-label', `ลากเพื่อย้ายลายเซ็นที่ ${next.attrs.index}`)
         return true
       }
       update(node)
+      const dimensionsAtScale = (width: number, height: number, factor: number) => {
+        const padding = getComputedStyle(box)
+        const available = box.clientWidth - parseFloat(padding.paddingLeft) - parseFloat(padding.paddingRight)
+        const maximum = Math.min(Math.floor(available) / width, signatureImageMaxWidth / width, signatureImageMaxHeight / height)
+        const minimum = Math.min(1, maximum, 24 / Math.max(width, height))
+        const ratio = Math.max(minimum, Math.min(maximum, factor))
+        return { width: Math.max(1, Math.round(width * ratio)), height: Math.max(1, Math.round(height * ratio)) }
+      }
+      const commitImageSize = (width: number, height: number) => {
+        const position = getPos()
+        if (!editor.isEditable || editor.view.composing || typeof position !== 'number') return
+        if (width === Number(image.getAttribute('width')) && height === Number(image.getAttribute('height'))) return
+        const transaction = closeHistory(editor.state.tr)
+          .setNodeMarkup(position, undefined, { ...currentNode.attrs, imageWidth: width, imageHeight: height })
+          .setMeta('documentGestureBoundary', true)
+        editor.view.dispatch(transaction)
+        editor.view.dispatch(closeHistory(editor.state.tr).setMeta('addToHistory', false))
+      }
+      resizeHandle.addEventListener('pointerdown', event => {
+        if (resize || !event.isPrimary || event.button !== 0 || !editor.isEditable || editor.view.composing) return
+        const bounds = image.getBoundingClientRect()
+        const zoom = editor.view.dom.getBoundingClientRect().width / editor.view.dom.offsetWidth
+        if (!bounds.width || !bounds.height || !zoom) return
+        event.preventDefault()
+        resize = { pointerId: event.pointerId, clientX: event.clientX, clientY: event.clientY, zoom, width: bounds.width / zoom, height: bounds.height / zoom }
+        resizeHandle.focus({ preventScroll: true })
+        resizeHandle.setPointerCapture(event.pointerId)
+        imageFrame.classList.add('is-resizing')
+      })
+      const sizeAtPointer = (event: PointerEvent, start: NonNullable<typeof resize>) => {
+        // The image stays centered, so its right edge moves by half the change in width.
+        const halfWidth = start.width / 2
+        const dx = (event.clientX - start.clientX) / start.zoom
+        const dy = (event.clientY - start.clientY) / start.zoom
+        const factor = 1 + (dx * halfWidth + dy * start.height) / (halfWidth ** 2 + start.height ** 2)
+        return dimensionsAtScale(start.width, start.height, factor)
+      }
+      resizeHandle.addEventListener('pointermove', event => {
+        if (resize?.pointerId !== event.pointerId) return
+        const size = sizeAtPointer(event, resize)
+        renderImageSize(size.width, size.height)
+      })
+      resizeHandle.addEventListener('pointerup', event => {
+        if (resize?.pointerId !== event.pointerId) return
+        const moved = event.clientX !== resize.clientX || event.clientY !== resize.clientY
+        const size = sizeAtPointer(event, resize)
+        stopResize()
+        if (moved) commitImageSize(size.width, size.height)
+      })
+      for (const eventName of ['pointercancel', 'lostpointercapture'] as const) {
+        resizeHandle.addEventListener(eventName, event => {
+          if (resize?.pointerId === event.pointerId) stopResize()
+        })
+      }
+      resizeHandle.addEventListener('blur', stopResize)
+      resizeHandle.addEventListener('keydown', event => {
+        if (event.key === 'Escape' && resize) {
+          event.preventDefault()
+          stopResize()
+          return
+        }
+        if (event.key.toLowerCase() === 'z' && (event.ctrlKey || event.metaKey) && !resize) {
+          event.preventDefault()
+          if (event.shiftKey) editor.commands.redo()
+          else editor.commands.undo()
+          return
+        }
+        const directions: Record<string, number> = { ArrowRight: 1, ArrowUp: 1, ArrowLeft: -1, ArrowDown: -1 }
+        const direction = directions[event.key]
+        if (!direction || resize || !editor.isEditable) return
+        const width = image.offsetWidth
+        const height = image.offsetHeight
+        if (!width || !height) return
+        event.preventDefault()
+        const size = dimensionsAtScale(width, height, 1 + direction * (event.shiftKey ? 10 : 2) / Math.max(width, height))
+        commitImageSize(size.width, size.height)
+      })
       handle.addEventListener('pointerdown', event => {
         event.preventDefault()
         const position = getPos()
@@ -543,9 +650,9 @@ export const RecordSignature = Node.create({
         dom, contentDOM, update,
         selectNode: () => dom.classList.add('ProseMirror-selectednode'),
         deselectNode: () => dom.classList.remove('ProseMirror-selectednode'),
-        stopEvent: event => event.target instanceof Element && (event.target === image || event.target === handle || handle.contains(event.target)),
+        stopEvent: event => event.target instanceof Element && (imageFrame.contains(event.target) || handle.contains(event.target)),
         ignoreMutation: mutation => mutation.type !== 'selection' && !contentDOM.contains(mutation.target),
-        destroy: () => { finish(false); draggable.unset() },
+        destroy: () => { stopResize(); finish(false); draggable.unset() },
       }
     }
   },

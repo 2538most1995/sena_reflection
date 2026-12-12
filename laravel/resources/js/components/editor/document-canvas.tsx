@@ -123,12 +123,17 @@ const canvasStyles = `
 .document-body-editor .record-signature{display:flex;width:100%;padding:0;break-inside:avoid;page-break-inside:avoid}
 .document-body-editor .record-signature-content{position:relative;max-width:100%;padding:4px 8px 6px;box-sizing:border-box;text-align:center;line-height:1.2}
 .document-body-editor .record-signature-box{display:block;width:100%;max-width:100%;font-size:inherit;line-height:1.1;text-align:center}
-.document-body-editor .record-signature-image{display:block;max-width:100%;object-fit:contain;margin:0 auto 2px}
+.document-body-editor .record-signature-image-frame{position:relative;max-width:100%;margin:0 auto 2px}
+.document-body-editor .record-signature-image{display:block;width:100%;height:auto;object-fit:contain}
+.document-body-editor .record-signature-resize-handle{position:absolute;right:0;bottom:0;width:24px;height:24px;padding:0;display:grid;place-items:center;border:0;background:transparent;cursor:nwse-resize;touch-action:none;z-index:3;transform:translate(50%,50%) scale(var(--document-ui-scale,1))}
+.document-body-editor .record-signature-resize-handle::before{content:"";width:10px;height:10px;border-radius:2px;border:1.5px solid #2563eb;background:#fff;box-shadow:0 0 0 2px #fff}
+.document-body-editor .record-signature-resize-handle:hover::before,.document-body-editor .record-signature-resize-handle:focus-visible::before,.document-body-editor .record-signature-image-frame.is-resizing .record-signature-resize-handle::before{background:#2563eb}
+.document-body-editor[contenteditable=true] .record-signature-image-frame:is(:has(.record-signature-resize-handle:hover),:has(.record-signature-resize-handle:focus-visible),.is-resizing){outline:1px dashed #2563eb}
 .document-body-editor .record-signature p{margin:0 0 1px;padding:0;min-height:0;font-size:inherit;line-height:1.1;text-align:center;white-space:break-spaces}
 .document-body-editor .record-signature p[data-record-role="signatureName"],.document-body-editor .record-signature p[data-record-role="signatureLine"]{white-space:nowrap}
 .document-body-editor .record-signature-move-handle{position:absolute;left:0;top:4px;min-width:68px;min-height:34px;display:flex;align-items:center;justify-content:center;border:1px solid #93c5fd;border-radius:6px;padding:5px 9px;background:#eff6ff;color:#1d4ed8;font:12px/20px Anuphan,sans-serif;cursor:grab;touch-action:none;white-space:nowrap;z-index:3;transform:translateX(calc(-100% - 8px)) scale(var(--document-ui-scale,1));transform-origin:right top;user-select:none}
 .document-body-editor .record-signature-move-handle:hover,.document-body-editor .record-signature-move-handle:focus-visible{background:#dbeafe;border-color:#2563eb;outline:2px solid #bfdbfe;outline-offset:2px}.document-body-editor .record-signature.is-dragging .record-signature-move-handle{cursor:grabbing;background:#2563eb;color:white}
-.document-body-editor[contenteditable=false] .record-signature-move-handle{display:none}
+.document-body-editor[contenteditable=false] :is(.record-signature-move-handle,.record-signature-resize-handle){display:none}
 .document-body-editor .record-signature.ProseMirror-selectednode .record-signature-content,.document-body-editor .record-signature.is-dragging .record-signature-content{outline:1px dashed #2563eb}
 .document-body-editor .record-group{width:100%;padding:0;box-sizing:border-box}
 .document-body-editor .record-group--border:before{content:"";display:block;border-top:1px solid #000;margin:4px 0}
