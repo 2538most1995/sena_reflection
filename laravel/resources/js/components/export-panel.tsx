@@ -4,6 +4,7 @@ import { createExportPoller } from '@/lib/export-polling'
 import { DownloadSimple, FilePdf, FileZip } from '@phosphor-icons/react'
 import { Button } from '@/components/ui/button'
 import { Badge } from '@/components/ui/badge'
+import { IconBadge } from '@/components/ui/icon-badge'
 import { actionAlert } from '@/lib/action-alert'
 import type { BrowserExportFilters as Filters } from '@/lib/browser-export-filters'
 
@@ -34,22 +35,22 @@ export function ExportPanel({ filters, availableWeeks }: { filters?: Filters; av
   if (items.length === 0) return null
 
   return (
-    <section className="mb-5 rounded-xl border border-border bg-card p-4 sm:p-5 shadow-none" aria-label="สถานะเอกสารที่สร้าง">
+    <section className="mb-5 rounded-2xl border border-border/80 bg-muted/25 p-4 sm:p-5" aria-label="สถานะเอกสารที่สร้าง">
       <div className="divide-y divide-border/60">
         {items.slice(0, 5).map((item) => (
-          <div key={item.id} className="flex flex-wrap items-center gap-3 py-3">
-            <span className="grid size-8 place-items-center rounded-lg bg-muted border border-border/50 text-foreground">
-              {item.filters.scope === 'week' ? <FilePdf size={17} weight="regular" /> : <FileZip size={17} weight="regular" />}
-            </span>
+          <div key={item.id} className="flex flex-wrap items-center gap-3 py-3 first:pt-0 last:pb-0">
+            <IconBadge tone={item.filters.scope === 'week' ? 'indigo' : 'blue'} size="sm">
+              {item.filters.scope === 'week' ? <FilePdf size={16} weight="duotone" /> : <FileZip size={16} weight="duotone" />}
+            </IconBadge>
             <div className="min-w-0 flex-1">
               <p className="text-sm font-medium text-foreground">
                 {item.filters.scope === 'week' ? `PDF สัปดาห์ ${item.filters.week}` : 'ZIP บันทึกตามตัวกรอง'}{' '}
-                <span className="text-xs text-muted-foreground font-normal">({item.completed}/{item.total} บันทึก)</span>
+                <span className="text-xs font-normal text-muted-foreground">({item.completed}/{item.total} บันทึก)</span>
               </p>
               {item.error && <p className="text-xs text-destructive">{item.error}</p>}
               {item.status === 'queued' && <p className="text-xs text-muted-foreground">รอสร้างเอกสาร</p>}
             </div>
-            <Badge variant={item.status === 'ready' ? 'success' : 'outline'}>
+            <Badge variant={item.status === 'ready' ? 'success' : item.status === 'failed' ? 'danger' : 'outline'}>
               {({ queued: 'รอคิว', processing: 'กำลังสร้าง', ready: 'พร้อมดาวน์โหลด', failed: 'ลองใหม่ได้' })[item.status]}
             </Badge>
             {item.download_url && (
@@ -62,7 +63,7 @@ export function ExportPanel({ filters, availableWeeks }: { filters?: Filters; av
             {item.status !== 'ready' && (
               <Button asChild size="sm" variant="outline" className="h-8 rounded-lg text-xs">
                 <a href={appUrl(`/exports/${item.id}/browser-print`)} rel="noopener">
-                  <FilePdf size={15} weight="regular" />เปิดพิมพ์ฉบับนี้
+                  <FilePdf size={15} weight="duotone" />เปิดพิมพ์ฉบับนี้
                 </a>
               </Button>
             )}

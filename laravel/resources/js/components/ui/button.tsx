@@ -4,17 +4,17 @@ import { cva, type VariantProps } from 'class-variance-authority'
 import { cn } from '@/lib/utils'
 
 const buttonVariants = cva(
-  'inline-flex min-h-10 shrink-0 items-center justify-center gap-2 whitespace-nowrap rounded-lg px-4 text-sm font-medium transition-[background-color,color,border-color,transform] duration-150 ease-out focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-offset-2 focus-visible:ring-offset-background disabled:pointer-events-none disabled:opacity-50 active:translate-y-px',
+  'inline-flex min-h-10 shrink-0 cursor-pointer items-center justify-center gap-2 whitespace-nowrap rounded-xl px-4 text-sm font-medium transition-[background-color,color,border-color,box-shadow,transform] duration-150 ease-out focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring/60 focus-visible:ring-offset-2 focus-visible:ring-offset-background disabled:pointer-events-none disabled:opacity-50 active:translate-y-px',
   {
     variants: {
       variant: {
-        default: 'border border-transparent bg-primary text-primary-foreground hover:bg-primary/92',
-        secondary: 'bg-secondary text-secondary-foreground hover:bg-secondary/78',
-        outline: 'border border-input bg-card text-foreground hover:border-primary/40 hover:bg-muted/70',
-        ghost: 'text-muted-foreground hover:bg-accent hover:text-foreground',
-        destructive: 'bg-destructive text-destructive-foreground hover:bg-destructive/90',
+        default: 'border border-transparent bg-primary text-primary-foreground shadow-[0_1px_2px_rgba(37,99,235,0.22)] hover:bg-primary/92 hover:shadow-[0_4px_12px_rgba(37,99,235,0.24)]',
+        secondary: 'border border-transparent bg-secondary text-secondary-foreground hover:bg-secondary/80',
+        outline: 'border border-border bg-card text-foreground shadow-[0_1px_2px_rgba(15,23,42,0.03)] hover:border-primary/35 hover:bg-accent/55',
+        ghost: 'text-muted-foreground hover:bg-muted/80 hover:text-foreground',
+        destructive: 'border border-transparent bg-destructive text-destructive-foreground shadow-[0_1px_2px_rgba(225,29,72,0.2)] hover:bg-destructive/92',
       },
-      size: { default: 'h-10', sm: 'h-9 px-3 text-xs', lg: 'h-12 px-5 text-base', icon: 'size-10 px-0' },
+      size: { default: 'h-10', sm: 'h-9 min-h-9 rounded-lg px-3 text-xs', lg: 'h-11 rounded-xl px-5 text-sm font-semibold', icon: 'size-10 px-0' },
     },
     defaultVariants: { variant: 'default', size: 'default' },
   },

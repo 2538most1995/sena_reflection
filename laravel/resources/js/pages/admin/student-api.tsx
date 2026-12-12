@@ -7,6 +7,7 @@ import { FormField } from '@/components/form-field'
 import { Badge } from '@/components/ui/badge'
 import { Button } from '@/components/ui/button'
 import { Card, CardContent, CardHeader, CardTitle } from '@/components/ui/card'
+import { IconBadge } from '@/components/ui/icon-badge'
 import { Input } from '@/components/ui/input'
 import { actionAlert } from '@/lib/action-alert'
 import { appFetch } from '@/lib/app-url'
@@ -79,7 +80,7 @@ export default function StudentApi({ integration: initial }: { integration: Inte
     <PageHeader title="เชื่อมต่อข้อมูลนักศึกษา" description="ตั้งค่า SDL School เพื่อใช้รายชื่อและภาคเรียนล่าสุดในบันทึกหลังสอน" action={<Button asChild variant="outline"><AppLink href="/admin"><ArrowLeft size={17} />จัดการระบบ</AppLink></Button>} />
     <div className="grid gap-5 lg:grid-cols-[minmax(0,1.5fr)_minmax(0,1fr)]">
       <Card>
-        <CardHeader><div className="flex flex-wrap items-center justify-between gap-3"><CardTitle className="flex items-center gap-2"><Database size={21} className="text-primary" />แหล่งข้อมูลปัจจุบัน</CardTitle><Badge variant={integration.driver === 'sdl' ? 'secondary' : 'outline'}>{integration.driver === 'sdl' ? 'ใช้ SDL School' : 'ใช้แหล่งข้อมูลเดิม'}</Badge></div></CardHeader>
+        <CardHeader><div className="flex flex-wrap items-center justify-between gap-3"><CardTitle className="flex items-center gap-2.5"><IconBadge tone={integration.driver === 'sdl' ? 'emerald' : 'blue'} size="sm"><Database size={17} weight="duotone" /></IconBadge>แหล่งข้อมูลปัจจุบัน</CardTitle><Badge variant={integration.driver === 'sdl' ? 'success' : 'outline'}>{integration.driver === 'sdl' ? 'ใช้ SDL School' : 'ใช้แหล่งข้อมูลเดิม'}</Badge></div></CardHeader>
         <CardContent className="grid gap-5">
           <dl className="grid gap-4 rounded-lg border bg-muted/25 p-4 text-sm sm:grid-cols-2">
             <div><dt className="text-xs text-muted-foreground">ระบบต้นทาง</dt><dd className="mt-1 font-medium">{integration.source_label}</dd></div>
@@ -100,8 +101,8 @@ export default function StudentApi({ integration: initial }: { integration: Inte
         </CardContent>
       </Card>
       <div className="grid content-start gap-5">
-        <Card><CardHeader><CardTitle className="flex items-center gap-2 text-base"><Key size={20} className="text-primary" />เตรียมการเชื่อมต่อ</CardTitle></CardHeader><CardContent><ol className="grid list-decimal gap-3 pl-5 text-sm leading-6 text-muted-foreground"><li>สร้าง API token ใน SDL School ให้มีสิทธิ์อ่านข้อมูลนักศึกษาและข้อมูลครู</li><li>วาง token แล้วทดสอบการเชื่อมต่อ ระบบจะแสดงภาคเรียนล่าสุดที่พบ</li><li>กดตรวจสอบและบันทึก แล้วเปิดหน้าสร้างบันทึกหรือข้อมูลนักศึกษาใหม่เพื่อใช้ข้อมูลล่าสุด</li></ol></CardContent></Card>
-        <Card><CardHeader><CardTitle className="flex items-center gap-2 text-base"><ShieldCheck size={20} className="text-primary" />ข้อมูลที่บันทึกไว้</CardTitle></CardHeader><CardContent className="grid gap-3 text-sm leading-6 text-muted-foreground"><p>token เก็บอย่างเข้ารหัสในระบบ และไม่แสดงกลับบนหน้านี้</p><p>การเปลี่ยนแหล่งข้อมูลมีผลกับการดึงรายชื่อครั้งถัดไป บันทึกและรายชื่อเข้าเรียนที่ยืนยันไว้แล้วจะคงตามภาคเรียนเดิม</p><p>หากระบบต้นทางปฏิเสธ token ให้ตรวจสิทธิ์หรือสร้าง token ใหม่ แล้วทดสอบอีกครั้งก่อนบันทึก</p></CardContent></Card>
+        <Card><CardHeader><CardTitle className="flex items-center gap-2.5 text-base"><IconBadge tone="blue" size="sm"><Key size={16} weight="duotone" /></IconBadge>เตรียมการเชื่อมต่อ</CardTitle></CardHeader><CardContent><ol className="grid list-decimal gap-3 pl-5 text-sm leading-6 text-muted-foreground"><li>สร้าง API token ใน SDL School ให้มีสิทธิ์อ่านข้อมูลนักศึกษาและข้อมูลครู</li><li>วาง token แล้วทดสอบการเชื่อมต่อ ระบบจะแสดงภาคเรียนล่าสุดที่พบ</li><li>กดตรวจสอบและบันทึก แล้วเปิดหน้าสร้างบันทึกหรือข้อมูลนักศึกษาใหม่เพื่อใช้ข้อมูลล่าสุด</li></ol></CardContent></Card>
+        <Card><CardHeader><CardTitle className="flex items-center gap-2.5 text-base"><IconBadge tone="emerald" size="sm"><ShieldCheck size={16} weight="duotone" /></IconBadge>ข้อมูลที่บันทึกไว้</CardTitle></CardHeader><CardContent className="grid gap-3 text-sm leading-6 text-muted-foreground"><p>token เก็บอย่างเข้ารหัสในระบบ และไม่แสดงกลับบนหน้านี้</p><p>การเปลี่ยนแหล่งข้อมูลมีผลกับการดึงรายชื่อครั้งถัดไป บันทึกและรายชื่อเข้าเรียนที่ยืนยันไว้แล้วจะคงตามภาคเรียนเดิม</p><p>หากระบบต้นทางปฏิเสธ token ให้ตรวจสิทธิ์หรือสร้าง token ใหม่ แล้วทดสอบอีกครั้งก่อนบันทึก</p></CardContent></Card>
       </div>
     </div>
   </AppShell>

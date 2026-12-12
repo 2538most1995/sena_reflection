@@ -5,6 +5,7 @@ import { ImageManager } from './image-manager'
 import { FormField } from '@/components/form-field'
 import { Badge } from '@/components/ui/badge'
 import { Button } from '@/components/ui/button'
+import { IconBadge } from '@/components/ui/icon-badge'
 import { Input } from '@/components/ui/input'
 import { NativeSelect } from '@/components/ui/native-select'
 import { Textarea } from '@/components/ui/textarea'
@@ -159,12 +160,18 @@ export function TeachingDetailsForm({
   return <div className="grid gap-7">
     <section className="grid gap-4" aria-labelledby={`teaching-basics-${levelCode}`}>
       <div className="flex flex-wrap items-center justify-between gap-3">
-        <div className="flex items-center gap-3"><span className="grid size-10 shrink-0 place-items-center rounded-xl bg-secondary text-primary"><BookOpen size={21} /></span><div><h2 id={`teaching-basics-${levelCode}`} className="text-lg font-semibold tracking-[-.02em]">{level.name}</h2><p className="text-xs text-muted-foreground">เลือกกลุ่มเรียนและรายวิชาสำหรับบันทึกนี้</p></div></div>
-        <Badge variant="outline"><Database size={14} />{sourceLabel}{value.attendance.length > 0 && value.attendance_term ? ` · ${value.attendance_term}` : ''}</Badge>
+        <div className="flex items-center gap-3">
+          <IconBadge tone="blue" size="md"><BookOpen size={20} weight="duotone" /></IconBadge>
+          <div>
+            <h2 id={`teaching-basics-${levelCode}`} className="text-lg font-semibold tracking-[-.02em] text-foreground">{level.name}</h2>
+            <p className="text-xs text-muted-foreground">เลือกกลุ่มเรียนและรายวิชาสำหรับบันทึกนี้</p>
+          </div>
+        </div>
+        <Badge variant="outline" className="gap-1.5 px-3 py-1"><Database size={14} weight="duotone" className="text-primary" />{sourceLabel}{value.attendance.length > 0 && value.attendance_term ? ` · ${value.attendance_term}` : ''}</Badge>
       </div>
 
       <div className="grid gap-4 md:grid-cols-2">
-        <section aria-labelledby={`teaching-group-${levelCode}`} className="flex min-w-0 flex-col gap-3 rounded-xl border bg-muted/15 p-4">
+        <section aria-labelledby={`teaching-group-${levelCode}`} className="flex min-w-0 flex-col gap-3 rounded-2xl border border-border/80 bg-muted/20 p-4">
           <div className="flex min-h-9 items-center justify-between gap-2">
             <h3 id={`teaching-group-${levelCode}`} className="text-sm font-semibold">กลุ่มเรียน</h3>
             <Button
@@ -215,7 +222,7 @@ export function TeachingDetailsForm({
           </div>
         </section>
 
-        <section aria-labelledby={`teaching-subject-${levelCode}`} className="flex min-w-0 flex-col gap-3 rounded-xl border bg-muted/15 p-4">
+        <section aria-labelledby={`teaching-subject-${levelCode}`} className="flex min-w-0 flex-col gap-3 rounded-2xl border border-border/80 bg-muted/20 p-4">
           <div className="flex min-h-9 items-center justify-between gap-2">
             <h3 id={`teaching-subject-${levelCode}`} className="text-sm font-semibold">รายวิชา</h3>
             <Button type="button" variant="outline" size="sm" onClick={() => manualSubject ? setManualSubject(false) : startManualSubject()}>
@@ -244,8 +251,8 @@ export function TeachingDetailsForm({
                   aria-expanded={dropdownOpen}
                   aria-haspopup="listbox"
                   className={cn(
-                    'flex h-11 w-full items-center justify-between rounded-lg border border-input bg-card px-3.5 text-left text-sm text-foreground transition-[border-color,box-shadow] duration-150',
-                    'hover:border-primary/50 focus-visible:border-primary focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary/20',
+                    'flex h-10 w-full cursor-pointer items-center justify-between rounded-xl border border-input bg-card px-3.5 text-left text-sm text-foreground transition-[border-color,box-shadow] duration-150',
+                    'hover:border-primary/45 focus-visible:border-primary focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary/20',
                     (!selectableSubjects.length) && 'cursor-not-allowed opacity-50 bg-muted'
                   )}
                 >
@@ -439,17 +446,29 @@ export function TeachingDetailsForm({
       </div>
     </section>
 
-    <section className="grid gap-4 border-t pt-6" aria-labelledby={`teaching-content-${levelCode}`}>
-      <div className="flex items-center gap-3"><span className="grid size-10 place-items-center rounded-xl bg-secondary text-primary"><NotePencil size={21} /></span><div><h3 id={`teaching-content-${levelCode}`} className="font-semibold">เนื้อหาหลังการสอน</h3><p className="text-xs text-muted-foreground">ส่วนสำคัญของบันทึกจะแสดงตลอดและบันทึกอัตโนมัติ</p></div></div>
+    <section className="grid gap-4 border-t border-border/75 pt-6" aria-labelledby={`teaching-content-${levelCode}`}>
+      <div className="flex items-center gap-3">
+        <IconBadge tone="blue" size="md"><NotePencil size={20} weight="duotone" /></IconBadge>
+        <div>
+          <h3 id={`teaching-content-${levelCode}`} className="font-semibold text-foreground">เนื้อหาหลังการสอน</h3>
+          <p className="text-xs text-muted-foreground">ส่วนสำคัญของบันทึกจะแสดงตลอดและบันทึกอัตโนมัติ</p>
+        </div>
+      </div>
       <FormField label="ผลการจัดการเรียนรู้ *" hint={`${value.result.length.toLocaleString('th-TH')} / 10,000 ตัวอักษร`}><Textarea data-workspace-field="result" rows={6} maxLength={10000} value={value.result} onChange={(event) => onChange({ ...value, result: event.target.value })} placeholder="สรุปผลการเรียนรู้ สิ่งที่ผู้เรียนทำได้ และหลักฐานที่สังเกตพบ" /></FormField>
       <div className="grid gap-4 md:grid-cols-2"><FormField label="ปัญหาและอุปสรรค" hint={`${value.problem.length.toLocaleString('th-TH')} ตัวอักษร`}><Textarea rows={5} value={value.problem} onChange={(event) => onChange({ ...value, problem: event.target.value })} placeholder="บันทึกปัญหาที่เกิดขึ้นจริง" /></FormField><FormField label="ข้อเสนอแนะและแนวทางแก้ไข" hint={`${value.suggestion.length.toLocaleString('th-TH')} ตัวอักษร`}><Textarea rows={5} value={value.suggestion} onChange={(event) => onChange({ ...value, suggestion: event.target.value })} placeholder="แนวทางสำหรับสัปดาห์ถัดไป" /></FormField></div>
     </section>
 
-    <section className="grid gap-4 border-t pt-6" aria-labelledby={`teaching-attendance-${levelCode}`}>
-      <div className="flex items-center gap-3"><span className="grid size-10 place-items-center rounded-xl bg-secondary text-primary"><UsersThree size={21} /></span><div><h3 id={`teaching-attendance-${levelCode}`} className="font-semibold">ตรวจรายชื่อและวิธีเรียน</h3><p className="text-xs text-muted-foreground">เลือกผู้มาเรียนและวิธีเรียนตามข้อมูลจริง ระบบเก็บร่างอัตโนมัติ</p></div></div>
-      {value.attendance_mode === 'roster' && value.attendance.length > 0 && value.attendance_term !== term && <div role="status" className="grid gap-3 rounded-xl border border-amber-300/70 bg-amber-50 p-4 text-sm text-amber-900 dark:border-amber-800 dark:bg-amber-950/40 dark:text-amber-100"><p><b>เปลี่ยนภาคเรียนแล้ว กรุณาตรวจรายชื่อใหม่</b><br />รายชื่อนี้มาจากภาคเรียน {value.attendance_term || 'ที่ยังไม่ระบุ'} แต่บันทึกกำลังใช้ภาคเรียน {term} สถานะเช็กชื่อเดิมยังคงอยู่ กรุณาอัปเดตรายชื่อและตรวจผู้มาเรียนตามจริง</p><Button type="button" variant="outline" size="sm" className="justify-self-start" disabled={loadState.loading || !value.class_group_code} onClick={() => void onSelectGroup(selectedGroups)}>{loadState.loading ? 'กำลังโหลดรายชื่อ...' : 'อัปเดตรายชื่อภาคเรียนนี้'}</Button></div>}
-      <div className="flex flex-wrap gap-2" role="group" aria-label="รูปแบบข้อมูลผู้เรียน"><Button type="button" size="sm" variant={value.attendance_mode === 'roster' ? 'secondary' : 'outline'} aria-pressed={value.attendance_mode === 'roster'} onClick={() => onChange({ ...value, attendance_mode: 'roster', total: value.attendance.length, present: value.attendance.filter((row) => row.present).length, attendance_reviewed: false })}>เช็กรายชื่อรายคน</Button><Button type="button" size="sm" variant={value.attendance_mode === 'counts' ? 'secondary' : 'outline'} aria-pressed={value.attendance_mode === 'counts'} onClick={() => onChange({ ...value, attendance_mode: 'counts', attendance_reviewed: false })}>ระบุยอดรวมแทนรายชื่อ</Button></div>
-      {value.attendance_mode === 'counts' ? <div className="grid gap-4 rounded-xl border bg-muted/15 p-4">
+    <section className="grid gap-4 border-t border-border/75 pt-6" aria-labelledby={`teaching-attendance-${levelCode}`}>
+      <div className="flex items-center gap-3">
+        <IconBadge tone="teal" size="md"><UsersThree size={20} weight="duotone" /></IconBadge>
+        <div>
+          <h3 id={`teaching-attendance-${levelCode}`} className="font-semibold text-foreground">ตรวจรายชื่อและวิธีเรียน</h3>
+          <p className="text-xs text-muted-foreground">เลือกผู้มาเรียนและวิธีเรียนตามข้อมูลจริง ระบบเก็บร่างอัตโนมัติ</p>
+        </div>
+      </div>
+      {value.attendance_mode === 'roster' && value.attendance.length > 0 && value.attendance_term !== term && <div role="status" className="grid gap-3 rounded-2xl border border-amber-300/70 bg-amber-50 p-4 text-sm text-amber-900 dark:border-amber-800 dark:bg-amber-950/40 dark:text-amber-100"><p><b>เปลี่ยนภาคเรียนแล้ว กรุณาตรวจรายชื่อใหม่</b><br />รายชื่อนี้มาจากภาคเรียน {value.attendance_term || 'ที่ยังไม่ระบุ'} แต่บันทึกกำลังใช้ภาคเรียน {term} สถานะเช็กชื่อเดิมยังคงอยู่ กรุณาอัปเดตรายชื่อและตรวจผู้มาเรียนตามจริง</p><Button type="button" variant="outline" size="sm" className="justify-self-start" disabled={loadState.loading || !value.class_group_code} onClick={() => void onSelectGroup(selectedGroups)}>{loadState.loading ? 'กำลังโหลดรายชื่อ...' : 'อัปเดตรายชื่อภาคเรียนนี้'}</Button></div>}
+      <div className="inline-flex w-fit flex-wrap gap-1 rounded-xl border border-border/80 bg-muted/40 p-1" role="group" aria-label="รูปแบบข้อมูลผู้เรียน"><Button type="button" size="sm" variant={value.attendance_mode === 'roster' ? 'default' : 'ghost'} className="h-8 rounded-lg" aria-pressed={value.attendance_mode === 'roster'} onClick={() => onChange({ ...value, attendance_mode: 'roster', total: value.attendance.length, present: value.attendance.filter((row) => row.present).length, attendance_reviewed: false })}>เช็กรายชื่อรายคน</Button><Button type="button" size="sm" variant={value.attendance_mode === 'counts' ? 'default' : 'ghost'} className="h-8 rounded-lg" aria-pressed={value.attendance_mode === 'counts'} onClick={() => onChange({ ...value, attendance_mode: 'counts', attendance_reviewed: false })}>ระบุยอดรวมแทนรายชื่อ</Button></div>
+      {value.attendance_mode === 'counts' ? <div className="grid gap-4 rounded-2xl border border-border/80 bg-muted/20 p-4">
         <div className="flex items-start gap-2 rounded-lg bg-amber-500/10 px-3 py-2 text-xs text-amber-800 dark:text-amber-200"><WarningCircle size={17} className="mt-0.5 shrink-0" />ระบุยอดรวมผู้เรียนและจำนวนมาเรียนตามข้อมูลจริง</div>
         <div className="grid gap-4 sm:grid-cols-2"><FormField label="ผู้เรียนทั้งหมด"><Input data-workspace-field="attendance" type="number" min={0} max={10000} value={value.total} onChange={(event) => { const total = Math.max(0, Number(event.target.value)); onChange({ ...value, total, present: Math.min(value.present, total), attendance_reviewed: false }) }} /></FormField><FormField label="มาเรียน"><Input type="number" min={0} max={value.total} value={value.present} onChange={(event) => onChange({ ...value, present: Math.max(0, Math.min(Number(event.target.value), value.total)), attendance_reviewed: false })} /></FormField></div>
       </div> : <AttendancePicker rows={value.attendance} levelCode={levelCode} groupCode={savedGroups.map(group => group.group_code)} state={loadState} onReload={() => void onSelectGroup(selectedGroups)} onChange={(attendance) => onChange({ ...value, attendance, attendance_mode: 'roster', total: attendance.length, present: attendance.filter((row) => row.present).length })} />}

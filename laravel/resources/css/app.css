@@ -31,59 +31,72 @@
 
 :root {
   color-scheme: light;
-  --background: 210 40% 98%; /* #F8FAFC */
-  --foreground: 222 47% 17%; /* #1E293B */
+  --background: 216 45% 98%; /* #F7F9FC */
+  --foreground: 222 47% 11%; /* #0F172A */
   --card: 0 0% 100%;         /* #FFFFFF */
-  --card-foreground: 222 47% 17%;
+  --card-foreground: 222 47% 11%;
   --popover: 0 0% 100%;
-  --popover-foreground: 222 47% 17%;
+  --popover-foreground: 222 47% 11%;
   --primary: 221 83% 53%;    /* #2563EB */
   --primary-foreground: 0 0% 100%;
-  --secondary: 210 40% 96%;  /* #F1F5F9 */
-  --secondary-foreground: 222 47% 17%;
-  --muted: 210 40% 96%;      /* #F1F5F9 */
+  --secondary: 214 38% 96%;  /* #F1F5FA */
+  --secondary-foreground: 222 47% 15%;
+  --muted: 214 38% 96%;      /* #F1F5FA */
   --muted-foreground: 215 16% 47%; /* #64748B */
   --accent: 214 100% 97%;    /* #EFF6FF */
   --accent-foreground: 221 83% 53%; /* #2563EB */
-  --destructive: 0 84% 60%;
+  --destructive: 350 84% 55%;
   --destructive-foreground: 0 0% 100%;
-  --border: 214 32% 91%;     /* #E2E8F0 */
-  --input: 214 32% 91%;      /* #E2E8F0 */
-  --ring: 221 83% 53%;       /* #2563EB */
+  --border: 217 36% 91%;     /* #E2E8F0 / #E8EDF5 */
+  --input: 216 32% 89%;
+  --ring: 221 83% 53%;
 }
 
 .dark {
   color-scheme: dark;
-  --background: 222 47% 11%; /* #0F172A */
+  --background: 222 47% 9%;  /* #0B1120 */
   --foreground: 210 40% 98%; /* #F8FAFC */
-  --card: 217 33% 17%;       /* #1E293B */
+  --card: 220 38% 13%;       /* #141D2E */
   --card-foreground: 210 40% 98%;
-  --popover: 217 33% 17%;
+  --popover: 220 38% 14%;
   --popover-foreground: 210 40% 98%;
   --primary: 217 91% 60%;    /* #3B82F6 */
   --primary-foreground: 222 47% 11%;
-  --secondary: 215 25% 27%;  /* #334155 */
+  --secondary: 217 28% 20%;
   --secondary-foreground: 210 40% 98%;
-  --muted: 215 25% 22%;
-  --muted-foreground: 215 20% 65%; /* #94A3B8 */
-  --accent: 224 76% 25%;
-  --accent-foreground: 217 91% 75%;
-  --destructive: 0 72% 51%;
+  --muted: 217 28% 18%;
+  --muted-foreground: 215 20% 66%;
+  --accent: 222 65% 22%;
+  --accent-foreground: 217 91% 76%;
+  --destructive: 0 74% 56%;
   --destructive-foreground: 0 0% 100%;
-  --border: 215 25% 27%;     /* #334155 */
-  --input: 215 25% 27%;
+  --border: 217 26% 22%;
+  --input: 217 26% 24%;
   --ring: 217 91% 60%;
 }
 
 * { border-color: hsl(var(--border)); }
 html { scroll-behavior: smooth; }
-body { margin: 0; font-family: var(--font-sans); }
+body {
+  margin: 0;
+  font-family: var(--font-sans);
+  -webkit-font-smoothing: antialiased;
+  -moz-osx-font-smoothing: grayscale;
+}
 button, input, select, textarea { font: inherit; }
 ::selection { background: hsl(var(--primary) / .18); color: hsl(var(--foreground)); }
 
-.focus-ring { @apply outline-none focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-offset-2 focus-visible:ring-offset-background; }
+.focus-ring { @apply outline-none focus-visible:ring-2 focus-visible:ring-ring/60 focus-visible:ring-offset-2 focus-visible:ring-offset-background; }
 .no-scrollbar::-webkit-scrollbar { display: none; }
 .no-scrollbar { -ms-overflow-style: none; scrollbar-width: none; }
+
+.surface-elevated {
+  box-shadow: 0 1px 2px rgb(15 23 42 / 0.03), 0 6px 20px -4px rgb(15 23 42 / 0.04);
+}
+.dark .surface-elevated {
+  box-shadow: 0 1px 2px rgb(0 0 0 / 0.2), 0 10px 24px -8px rgb(0 0 0 / 0.35);
+}
+
 .surface-grid {
   background-image: linear-gradient(hsl(var(--border) / .22) 1px, transparent 1px), linear-gradient(90deg, hsl(var(--border) / .22) 1px, transparent 1px);
   background-size: 32px 32px;

@@ -19,7 +19,7 @@ export function ThemeToggle() {
     setDark(next)
   }
 
-  return <Button variant="ghost" size="icon" onClick={toggle} aria-label={dark ? 'ใช้โหมดสว่าง' : 'ใช้โหมดมืด'}>
-    {dark ? <Sun size={20} /> : <Moon size={20} />}
+  return <Button variant="ghost" size="icon" className="size-9 rounded-xl border border-transparent text-muted-foreground hover:border-border/80 hover:bg-muted/70 hover:text-foreground" onClick={toggle} aria-label={dark ? 'ใช้โหมดสว่าง' : 'ใช้โหมดมืด'}>
+    {dark ? <Sun size={18} weight="duotone" /> : <Moon size={18} weight="duotone" />}
   </Button>
 }

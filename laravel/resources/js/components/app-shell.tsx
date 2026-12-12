@@ -1,8 +1,26 @@
 import { AppLink as Link } from '@/components/app-link'
 import { appRouter as router } from '@/lib/app-router'
+import { appUrl } from '@/lib/app-url'
 import { usePage } from '@inertiajs/react'
 import * as DropdownMenu from '@radix-ui/react-dropdown-menu'
-import { Buildings, CaretDown, ChartBar, FileText, Plus, SignOut, Student, UserCircle, UserList } from '@phosphor-icons/react'
+import {
+  Archive,
+  BookOpenText,
+  CaretDown,
+  ChartLineUp,
+  ClockCounterClockwise,
+  Database,
+  FileText,
+  GraduationCap,
+  NotePencil,
+  Plus,
+  SidebarSimple,
+  SignOut,
+  SlidersHorizontal,
+  SquaresFour,
+  UserCircle,
+} from '@phosphor-icons/react'
+import { useState } from 'react'
 import { Button } from '@/components/ui/button'
 import { ThemeToggle } from '@/components/theme-toggle'
 import { FlashAlertBridge } from '@/components/flash-messages'
@@ -10,107 +28,263 @@ import { cn } from '@/lib/utils'
 import { appPathname } from '@/lib/app-url'
 import type { SharedProps } from '@/types'
 
-const items = [
-  { href: '/', label: 'ภาพรวม', icon: ChartBar, match: (url: string) => url === '/' || (url.startsWith('/records') && !url.startsWith('/records/create')) },
-  { href: '/documents', label: 'เอกสาร', icon: FileText, match: (url: string) => url.startsWith('/documents') },
-  { href: '/students', label: 'ข้อมูลนักศึกษา', icon: Student, match: (url: string) => url.startsWith('/students') },
-  { href: '/attendance-analysis', label: 'การเข้าเรียน', icon: UserList, match: (url: string) => url.startsWith('/attendance-analysis') },
-]
-
-function Brand() {
-  return <Link href="/" className="focus-ring flex shrink-0 items-center gap-2.5 rounded-lg" aria-label="SENA Reflection หน้าหลัก">
-    <span className="grid size-8 shrink-0 place-items-center rounded-lg bg-primary text-[12px] font-bold tracking-tight text-white">SR</span>
-    <span className="min-w-0 leading-tight">
-      <b className="block text-[13px] font-semibold tracking-[-0.01em] text-foreground">SENA Reflection</b>
-      <small className="hidden text-[11px] text-muted-foreground sm:block">ระบบบันทึกหลังการสอน</small>
-    </span>
-  </Link>
+type NavItem = {
+  href: string
+  label: string
+  shortLabel: string
+  icon: React.ElementType
+  match: (url: string) => boolean
 }
 
-function NavLinks({ className }: { className?: string }) {
-  const { url, props } = usePage<SharedProps>()
-  const pathname = appPathname(url)
-  const links = props?.auth?.user?.role === 'district' ? [...items, { href: '/admin', label: 'จัดการระบบ', icon: Buildings, match: (value: string) => value.startsWith('/admin') }] : items
-  return <nav className={cn('min-w-0 items-center gap-1.5', className)} aria-label="เมนูหลัก">
-    {links.map(({ href, label, icon: Icon, match }) => {
-      const active = match(pathname)
-      return <Link
+const primaryItems: NavItem[] = [
+  { href: '/', label: 'ภาพรวม', shortLabel: 'ภาพรวม', icon: SquaresFour, match: (url) => url === '/' || (url.startsWith('/records') && !url.startsWith('/records/create')) },
+  { href: '/records/create', label: 'สร้างบันทึก', shortLabel: 'สร้าง', icon: NotePencil, match: (url) => url.startsWith('/records/create') || url.startsWith('/teaching-drafts') },
+  { href: '/documents', label: 'เอกสารและพิมพ์', shortLabel: 'เอกสาร', icon: FileText, match: (url) => url.startsWith('/documents') },
+  { href: '/students', label: 'ข้อมูลนักศึกษา', shortLabel: 'นักศึกษา', icon: GraduationCap, match: (url) => url.startsWith('/students') },
+  { href: '/attendance-analysis', label: 'วิเคราะห์การเข้าเรียน', shortLabel: 'เข้าเรียน', icon: ChartLineUp, match: (url) => url.startsWith('/attendance-analysis') },
+]
+
+const adminItems: NavItem[] = [
+  { href: '/admin', label: 'จัดการระบบ', shortLabel: 'ระบบ', icon: SlidersHorizontal, match: (url) => url === '/admin' },
+  { href: '/admin/semester-backups', label: 'สำรองภาคเรียน', shortLabel: 'สำรอง', icon: Archive, match: (url) => url.startsWith('/admin/semester-backups') },
+  { href: '/admin/student-api', label: 'เชื่อมต่อ SDL API', shortLabel: 'SDL API', icon: Database, match: (url) => url.startsWith('/admin/student-api') },
+]
+
+export function BrandMark({ size = 'md' }: { size?: 'sm' | 'md' | 'lg' }) {
+  const dims = size === 'sm' ? 'size-8 rounded-xl' : size === 'lg' ? 'size-11 rounded-2xl' : 'size-9 rounded-xl'
+  const iconSize = size === 'sm' ? 18 : size === 'lg' ? 24 : 20
+  return (
+    <span className={cn('grid shrink-0 place-items-center bg-gradient-to-br from-blue-600 to-blue-700 text-white shadow-[0_4px_12px_rgba(37,99,235,0.28)]', dims)} aria-hidden="true">
+      <BookOpenText size={iconSize} weight="duotone" />
+    </span>
+  )
+}
+
+function Brand({ compact = false }: { compact?: boolean }) {
+  return (
+    <Link href="/" className={cn('focus-ring flex shrink-0 items-center gap-2.5 rounded-xl', compact && 'justify-center')} aria-label="SENA Reflection หน้าหลัก">
+      <BrandMark size={compact ? 'sm' : 'md'} />
+      {!compact && (
+        <span className="min-w-0 leading-tight">
+          <b className="block truncate text-[14px] font-semibold tracking-[-0.02em] text-foreground">SENA Reflection</b>
+          <small className="block truncate text-[11px] text-muted-foreground">สกร.อำเภอเสนา</small>
+        </span>
+      )}
+    </Link>
+  )
+}
+
+function UserAvatar({ name, avatarPath, size = 'sm' }: { name?: string | null; avatarPath?: string | null; size?: 'sm' | 'md' }) {
+  const initials = (name || 'U').trim().slice(0, 1)
+  return (
+    <span className={cn('grid shrink-0 place-items-center overflow-hidden rounded-full border border-blue-200/70 bg-blue-50 font-semibold text-blue-700 dark:border-blue-900/70 dark:bg-blue-950/70 dark:text-blue-300', size === 'sm' ? 'size-8 text-xs' : 'size-9 text-sm')}>
+      {avatarPath ? <img src={appUrl(avatarPath)} alt="" className="size-full object-cover" /> : initials}
+    </span>
+  )
+}
+
+function SidebarNav({ pathname, district, compact }: { pathname: string; district: boolean; compact: boolean }) {
+  const renderLink = ({ href, label, icon: Icon, match }: NavItem) => {
+    const active = match(pathname)
+    return (
+      <Link
         key={href}
         href={href}
         prefetch="hover"
+        title={compact ? label : undefined}
         aria-current={active ? 'page' : undefined}
         className={cn(
-          'focus-ring flex shrink-0 items-center gap-2 whitespace-nowrap rounded-lg px-3 py-1.5 text-[13px] transition-colors duration-150',
+          'focus-ring group flex items-center gap-2.5 rounded-xl text-[13px] transition-all duration-150',
+          compact ? 'justify-center px-2 py-2.5' : 'px-3 py-2.5',
           active
-            ? 'bg-blue-50 text-blue-600 font-semibold dark:bg-blue-950/60 dark:text-blue-400'
-            : 'text-muted-foreground font-medium hover:bg-muted hover:text-foreground'
+            ? 'bg-blue-50/95 font-semibold text-blue-600 shadow-[inset_0_0_0_1px_rgba(37,99,235,0.12)] dark:bg-blue-950/60 dark:text-blue-400 dark:shadow-[inset_0_0_0_1px_rgba(59,130,246,0.22)]'
+            : 'font-medium text-muted-foreground hover:bg-muted/75 hover:text-foreground',
         )}
       >
-        <Icon size={16} weight={active ? 'bold' : 'regular'} />
-        {label}
+        <Icon size={18} weight={active ? 'duotone' : 'regular'} className={cn('shrink-0 transition-transform duration-150', !active && 'group-hover:scale-105')} />
+        {!compact && <span className="truncate">{label}</span>}
       </Link>
-    })}
-  </nav>
+    )
+  }
+
+  return (
+    <nav className="flex flex-1 flex-col gap-1 overflow-y-auto px-3 py-4" aria-label="เมนูหลัก">
+      <div className="grid gap-1">{primaryItems.map(renderLink)}</div>
+      {district && (
+        <>
+          <div className={cn('my-3 border-t border-border/70', compact ? 'mx-1' : 'mx-2')} />
+          {!compact && <span className="px-3 pb-1 text-[11px] font-semibold tracking-wide text-muted-foreground/80">ระบบและผู้ดูแล</span>}
+          <div className="grid gap-1">{adminItems.map(renderLink)}</div>
+        </>
+      )}
+    </nav>
+  )
 }
 
 export function AppShell({ children, wide = false }: { children: React.ReactNode; wide?: boolean }) {
   const { url, props } = usePage<SharedProps>()
   const pathname = appPathname(url)
   const user = props?.auth?.user
+  const district = user?.role === 'district'
   const logout = () => router.post('/logout')
   const isCreatePage = pathname === '/records/create'
+  const [collapsed, setCollapsed] = useState<boolean>(() => wide)
 
-  return <div className="min-h-[100dvh] bg-background">
-    <FlashAlertBridge />
-    <a href="#main-content" className="fixed left-3 top-3 z-50 -translate-y-20 rounded-lg bg-foreground px-4 py-2 text-sm font-semibold text-background focus:translate-y-0">ข้ามไปยังเนื้อหา</a>
-    <header className="sticky top-0 z-30 border-b border-border bg-card shadow-xs">
-      <div className="mx-auto flex h-14 max-w-[1440px] items-center gap-3 px-4 sm:px-6 lg:h-16 lg:px-8">
-        <Brand />
-        <div className="hidden h-5 w-px bg-border lg:block" />
-        <NavLinks className="hidden lg:flex" />
-        <div className="ml-auto flex shrink-0 items-center gap-1.5 sm:gap-2">
-          {!isCreatePage && (
-            <Button asChild size="sm" className="h-8 gap-1.5 px-3 text-xs font-semibold shadow-xs">
-              <Link href="/records/create">
-                <Plus size={15} weight="bold" />
-                <span className="hidden sm:inline">สร้างบันทึก</span>
-                <span className="sm:hidden">สร้าง</span>
+  const currentSection = [...primaryItems, ...(district ? adminItems : [])].find((item) => item.match(pathname))
+  const mobileBottomItems: NavItem[] = district
+    ? [primaryItems[0], primaryItems[1], primaryItems[2], primaryItems[4], adminItems[0]]
+    : [primaryItems[0], primaryItems[1], primaryItems[2], primaryItems[3], primaryItems[4]]
+
+  return (
+    <div className="flex min-h-[100dvh] bg-background">
+      <FlashAlertBridge />
+      <a href="#main-content" className="fixed left-3 top-3 z-50 -translate-y-20 rounded-xl bg-foreground px-4 py-2 text-sm font-semibold text-background focus:translate-y-0">ข้ามไปยังเนื้อหา</a>
+
+      {/* Desktop Left Minimalist Sidebar */}
+      <aside
+        className={cn(
+          'sticky top-0 hidden h-[100dvh] shrink-0 flex-col border-r border-border/80 bg-card transition-[width] duration-200 lg:flex',
+          collapsed ? 'w-[74px]' : 'w-[244px]',
+        )}
+      >
+        <div className={cn('flex h-16 shrink-0 items-center border-b border-border/70', collapsed ? 'justify-center px-2' : 'justify-between px-4')}>
+          <Brand compact={collapsed} />
+        </div>
+
+        <SidebarNav pathname={pathname} district={district} compact={collapsed} />
+
+        {/* Sidebar User Footer */}
+        <div className={cn('shrink-0 border-t border-border/70 p-3', collapsed && 'flex justify-center')}>
+          <Link
+            href="/profile"
+            title={collapsed ? user?.name || 'โปรไฟล์' : undefined}
+            className={cn('focus-ring flex items-center gap-2.5 rounded-xl p-2 transition-colors hover:bg-muted/75', collapsed && 'justify-center p-1.5')}
+          >
+            <UserAvatar name={user?.name} avatarPath={user?.avatar_path} />
+            {!collapsed && (
+              <span className="min-w-0 flex-1 leading-tight">
+                <b className="block truncate text-xs font-semibold text-foreground">{user?.name}</b>
+                <small className="block truncate text-[11px] text-muted-foreground">{district ? 'ผู้ดูแลระดับอำเภอ' : 'ผู้ใช้ระดับตำบล'}</small>
+              </span>
+            )}
+          </Link>
+        </div>
+      </aside>
+
+      {/* Main Column (No overflow-hidden so sticky .de-action-bar at top:65px works cleanly) */}
+      <div className="flex min-w-0 flex-1 flex-col">
+        <header className="sticky top-0 z-30 border-b border-border/80 bg-card/90 backdrop-blur-md">
+          <div className={cn('mx-auto flex h-14 items-center gap-3 px-4 sm:px-6 lg:h-16 lg:px-8', wide ? 'max-w-none' : 'max-w-[1440px]')}>
+            <button
+              type="button"
+              onClick={() => setCollapsed((current) => !current)}
+              className="focus-ring hidden size-9 shrink-0 cursor-pointer items-center justify-center rounded-xl border border-transparent text-muted-foreground transition-colors hover:border-border/80 hover:bg-muted/70 hover:text-foreground lg:inline-flex"
+              aria-label={collapsed ? 'ขยายแถบเมนูด้านซ้าย' : 'ย่อแถบเมนูด้านซ้าย'}
+              title={collapsed ? 'ขยายแถบเมนู' : 'ย่อแถบเมนู'}
+            >
+              <SidebarSimple size={19} weight="duotone" />
+            </button>
+
+            <div className="lg:hidden">
+              <Brand />
+            </div>
+
+            {currentSection && (
+              <div className="hidden items-center gap-2 text-xs text-muted-foreground lg:flex">
+                <span className="h-4 w-px bg-border" aria-hidden="true" />
+                <span className="font-medium text-foreground/85">{currentSection.label}</span>
+              </div>
+            )}
+
+            <div className="ml-auto flex shrink-0 items-center gap-1.5 sm:gap-2">
+              {!isCreatePage && (
+                <Button asChild size="sm" className="h-9 gap-1.5 rounded-xl px-3.5 text-xs font-semibold">
+                  <Link href="/records/create">
+                    <Plus size={15} weight="bold" />
+                    <span className="hidden sm:inline">สร้างบันทึก</span>
+                    <span className="sm:hidden">สร้าง</span>
+                  </Link>
+                </Button>
+              )}
+              <ThemeToggle />
+              <DropdownMenu.Root>
+                <DropdownMenu.Trigger asChild>
+                  <button className="focus-ring flex cursor-pointer items-center gap-2 rounded-xl border border-transparent p-1 pr-2 text-left transition-colors duration-150 hover:border-border/80 hover:bg-muted/70" aria-label="เมนูบัญชี">
+                    <UserAvatar name={user?.name} avatarPath={user?.avatar_path} />
+                    <span className="hidden max-w-36 leading-tight xl:block">
+                      <b className="block truncate text-xs font-semibold text-foreground">{user?.name}</b>
+                      <small className="block truncate text-[10px] text-muted-foreground">{district ? 'ผู้ดูแลระดับอำเภอ' : 'ผู้ใช้ระดับตำบล'}</small>
+                    </span>
+                    <CaretDown size={13} className="text-muted-foreground" />
+                  </button>
+                </DropdownMenu.Trigger>
+                <DropdownMenu.Portal>
+                  <DropdownMenu.Content align="end" sideOffset={8} className="z-50 min-w-56 rounded-2xl border border-border bg-popover p-1.5 text-popover-foreground shadow-xl">
+                    <DropdownMenu.Label className="px-3 py-2">
+                      <b className="block truncate text-xs font-semibold text-foreground">{user?.name}</b>
+                      <small className="block truncate text-[11px] font-normal text-muted-foreground">{user?.username}</small>
+                    </DropdownMenu.Label>
+                    <DropdownMenu.Separator className="my-1 h-px bg-border/80" />
+                    <DropdownMenu.Item asChild>
+                      <Link href="/teaching-drafts/manage" className="flex cursor-pointer items-center gap-2.5 rounded-xl px-3 py-2 text-sm outline-none hover:bg-accent focus:bg-accent">
+                        <ClockCounterClockwise size={17} weight="duotone" className="text-primary" />จัดการร่างของฉัน
+                      </Link>
+                    </DropdownMenu.Item>
+                    <DropdownMenu.Item asChild>
+                      <Link href="/profile" className="flex cursor-pointer items-center gap-2.5 rounded-xl px-3 py-2 text-sm outline-none hover:bg-accent focus:bg-accent">
+                        <UserCircle size={17} weight="duotone" className="text-primary" />โปรไฟล์และรหัสผ่าน
+                      </Link>
+                    </DropdownMenu.Item>
+                    <DropdownMenu.Separator className="my-1 h-px bg-border/80" />
+                    <DropdownMenu.Item onSelect={logout} className="flex cursor-pointer items-center gap-2.5 rounded-xl px-3 py-2 text-sm text-destructive outline-none hover:bg-destructive/10 focus:bg-destructive/10">
+                      <SignOut size={17} weight="duotone" />ออกจากระบบ
+                    </DropdownMenu.Item>
+                  </DropdownMenu.Content>
+                </DropdownMenu.Portal>
+              </DropdownMenu.Root>
+            </div>
+          </div>
+        </header>
+
+        <main id="main-content" className={cn('mx-auto w-full flex-1 px-4 py-6 pb-24 sm:px-6 sm:py-7 lg:px-8 lg:pb-10', wide ? 'max-w-none' : 'max-w-[1440px]')}>
+          {children}
+        </main>
+      </div>
+
+      {/* Mobile Bottom Navigation Bar */}
+      <nav aria-label="เมนูลัดด้านล่าง" className="fixed inset-x-0 bottom-0 z-30 border-t border-border/80 bg-card/95 px-2 pb-[env(safe-area-inset-bottom)] backdrop-blur-md lg:hidden">
+        <div className="mx-auto grid max-w-md grid-cols-5 gap-1 py-1.5">
+          {mobileBottomItems.map(({ href, shortLabel, icon: Icon, match }) => {
+            const active = match(pathname)
+            return (
+              <Link
+                key={href}
+                href={href}
+                aria-current={active ? 'page' : undefined}
+                className={cn(
+                  'focus-ring flex flex-col items-center justify-center gap-0.5 rounded-xl py-1.5 text-[11px] transition-colors',
+                  active ? 'bg-blue-50/90 font-semibold text-blue-600 dark:bg-blue-950/60 dark:text-blue-400' : 'font-medium text-muted-foreground hover:text-foreground',
+                )}
+              >
+                <Icon size={20} weight={active ? 'duotone' : 'regular'} />
+                <span className="truncate">{shortLabel}</span>
               </Link>
-            </Button>
-          )}
-          <ThemeToggle />
-          <DropdownMenu.Root>
-            <DropdownMenu.Trigger asChild>
-              <button className="focus-ring flex items-center gap-2 rounded-lg p-1.5 pr-2 text-left transition-colors duration-150 hover:bg-muted" aria-label="เมนูบัญชี">
-                <span className="grid size-8 place-items-center rounded-full bg-muted text-xs font-medium text-muted-foreground">{user?.name?.slice(0, 1) || 'U'}</span>
-                <span className="hidden max-w-36 leading-tight 2xl:block"><b className="block truncate text-xs font-medium">{user?.name}</b><small className="text-[10px] text-muted-foreground">{user?.role === 'district' ? 'ผู้ดูแลระดับอำเภอ' : 'ผู้ใช้ระดับตำบล'}</small></span>
-                <CaretDown size={14} className="text-muted-foreground" />
-              </button>
-            </DropdownMenu.Trigger>
-            <DropdownMenu.Portal>
-              <DropdownMenu.Content align="end" sideOffset={8} className="z-50 min-w-56 rounded-xl border bg-popover p-1.5 text-popover-foreground shadow-lg">
-                <DropdownMenu.Label className="px-2.5 py-2 text-xs text-muted-foreground">{user?.username}</DropdownMenu.Label>
-                <DropdownMenu.Separator className="my-1 h-px bg-border" />
-                <DropdownMenu.Item asChild><Link href="/profile" className="flex cursor-pointer items-center gap-2 rounded-lg px-2.5 py-2 text-sm outline-none hover:bg-accent focus:bg-accent"><UserCircle size={18} />โปรไฟล์และรหัสผ่าน</Link></DropdownMenu.Item>
-                <DropdownMenu.Item onSelect={logout} className="flex cursor-pointer items-center gap-2 rounded-lg px-2.5 py-2 text-sm text-destructive outline-none hover:bg-destructive/10 focus:bg-destructive/10"><SignOut size={18} />ออกจากระบบ</DropdownMenu.Item>
-              </DropdownMenu.Content>
-            </DropdownMenu.Portal>
-          </DropdownMenu.Root>
+            )
+          })}
         </div>
-      </div>
-      <div className="border-t border-border/40 bg-card/95 lg:hidden">
-        <div className="mx-auto max-w-[1440px] px-2 sm:px-4">
-          <NavLinks className="flex overflow-x-auto no-scrollbar py-1.5" />
-        </div>
-      </div>
-    </header>
-    <main id="main-content" className={cn('mx-auto px-4 py-6 sm:px-6 sm:py-8 lg:px-8', wide ? 'max-w-none' : 'max-w-[1440px]')}>{children}</main>
-  </div>
+      </nav>
+    </div>
+  )
 }
 
 export function PageHeader({ title, description, action }: { title: string; description?: string; action?: React.ReactNode }) {
-  return <div className="mb-7 flex flex-col gap-4 sm:flex-row sm:items-end sm:justify-between">
-    <div className="min-w-0"><h1 className="text-2xl font-semibold tracking-[-0.035em] sm:text-[28px]">{title}</h1>{description && <p className="mt-1.5 max-w-[65ch] text-sm leading-6 text-muted-foreground">{description}</p>}</div>
-    {action}
-  </div>
+  return (
+    <div className="mb-6 flex flex-col gap-4 sm:mb-7 sm:flex-row sm:items-end sm:justify-between">
+      <div className="min-w-0">
+        <h1 className="text-2xl font-bold tracking-[-0.03em] text-foreground sm:text-[26px]">{title}</h1>
+        {description && <p className="mt-1 max-w-[65ch] text-sm leading-6 text-muted-foreground">{description}</p>}
+      </div>
+      {action}
+    </div>
+  )
 }
