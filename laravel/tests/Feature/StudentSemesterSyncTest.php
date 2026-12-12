@@ -80,6 +80,54 @@ class StudentSemesterSyncTest extends TestCase
             ->where('groups.0.group_code', 'G1')->where('groups.0.student_count', 2));
     }
 
+    public function test_directory_refresh_replaces_the_normal_cache_and_does_not_repeat_on_pagination(): void
+    {
+        $version = 'OLD';
+        Http::fake(function (Request $request) use (&$version) {
+            if (str_contains($request->url(), '/teachers')) {
+                return Http::response(['data' => [['username' => 'teacher', 'assigned_groups' => ['G1']]]]);
+            }
+
+            return Http::response(['data' => [$this->student($version, '2/2569'), $this->student('HIDDEN', '2/2569', 'OTHER')]]);
+        });
+        $this->actingAs($this->teacher());
+        $normal = route('students', ['term' => '2/2569']);
+        $this->get($normal)->assertOk()->assertInertia(fn (Assert $page) => $page->where('items.data.0.student_id', 'OLD'));
+
+        foreach (['1', 'true'] as $flag) {
+            $version = 'NEW-'.$flag;
+            $this->get($normal.'&q=&level=all&refresh='.$flag)->assertOk()->assertInertia(fn (Assert $page) => $page
+                ->missing('filters.refresh')->where('filters.term', '2/2569')
+                ->where('items.first_page_url', fn (string $url) => ! str_contains($url, 'refresh='))
+                ->has('items.data', 1)->where('items.data.0.student_id', $version));
+            $this->get(route('students'))->assertOk()->assertInertia(fn (Assert $page) => $page
+                ->where('items.data.0.student_id', $version));
+        }
+        $this->get($normal.'&refresh=false')->assertOk();
+        Http::assertSentCount(6);
+    }
+
+    public function test_directory_rejects_invalid_refresh_in_thai_before_contacting_sdl(): void
+    {
+        $this->fakeSdl();
+        $this->actingAs($this->teacher())->getJson(route('students', ['refresh' => 'invalid']))
+            ->assertUnprocessable()->assertJsonPath('errors.refresh.0', 'คำขอดึงข้อมูลไม่ถูกต้อง กรุณาโหลดหน้าใหม่แล้วลองอีกครั้ง');
+        Http::assertNothingSent();
+    }
+
+    public function test_directory_warns_when_refresh_uses_the_last_successful_response(): void
+    {
+        Http::fake([
+            '*/teachers*' => Http::response(['data' => [['username' => 'teacher', 'assigned_groups' => ['G1']]]]),
+            '*/students*' => Http::sequence()->push(['data' => [$this->student('CACHED', '2/2569')]])->pushStatus(503),
+        ]);
+        $url = route('students', ['term' => '2/2569']);
+        $this->actingAs($this->teacher())->get($url)->assertOk();
+        $this->get($url.'&refresh=1')->assertOk()->assertInertia(fn (Assert $page) => $page
+            ->where('studentMeta.stale', true)->where('items.data.0.student_id', 'CACHED')
+            ->where('notice', fn (string $notice) => str_contains($notice, 'ครั้งล่าสุด')));
+    }
+
     public function test_picker_cache_is_separate_per_term_and_refresh_fetches_again(): void
     {
         $this->fakeSdl();

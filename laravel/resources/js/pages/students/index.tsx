@@ -15,7 +15,7 @@ import { cn, number } from '@/lib/utils'
 import type { Paginated } from '@/types'
 
 type StudentItem = { student_id: string; full_name: string; level: string; level_name: string; class_name: string; group_code: string; teacher_name: string; teachers: { name: string; username?: string }[] }
-type Props = { items: Paginated<StudentItem>; filters: { q?: string; level?: string; term?: string | null }; error?: string | null; notice?: string | null; source: 'student_api' | 'local_attendance'; studentMeta?: { latest_term?: string | null; driver?: string } }
+type Props = { items: Paginated<StudentItem>; filters: { q?: string; level?: string; term?: string | null }; error?: string | null; notice?: string | null; source: 'student_api' | 'local_attendance'; studentMeta?: { stale?: boolean; latest_term?: string | null; driver?: string } }
 
 const AVATAR_TONES = [
   'bg-blue-50 text-blue-700 dark:bg-blue-950/70 dark:text-blue-300',
@@ -46,6 +46,7 @@ function shortLevel(name?: string | null): string {
 }
 
 export default function Students({ items, filters, error, notice, source, studentMeta }: Props) {
+  const liveSource = source === 'student_api' && !studentMeta?.stale
   const [data, setData] = useState({ q: filters.q || '', level: filters.level || 'all', term: filters.term || '' })
   const submit = (event: FormEvent) => {
     event.preventDefault()
@@ -58,10 +59,10 @@ export default function Students({ items, filters, error, notice, source, studen
         title="ข้อมูลนักศึกษา"
         description="ค้นหานักศึกษา กลุ่มเรียน ระดับชั้น และครูผู้สอนตามสิทธิ์บัญชี"
         action={
-          <Badge variant={source === 'student_api' ? 'success' : 'outline'} className="gap-1.5 px-2.5 py-1">
-            {source === 'student_api' && <span className="size-1.5 rounded-full bg-emerald-500" aria-hidden="true" />}
+          <Badge variant={liveSource ? 'success' : 'outline'} className="gap-1.5 px-2.5 py-1">
+            {liveSource && <span className="size-1.5 rounded-full bg-emerald-500" aria-hidden="true" />}
             <Database size={14} weight="duotone" />
-            {source === 'student_api' ? 'Student API พร้อมใช้งาน' : 'ข้อมูลสำรองในระบบ'}
+            {liveSource ? 'Student API พร้อมใช้งาน' : studentMeta?.stale ? 'ข้อมูลที่ดึงไว้ก่อนหน้า' : 'ข้อมูลสำรองในระบบ'}
           </Badge>
         }
       />
@@ -76,7 +77,7 @@ export default function Students({ items, filters, error, notice, source, studen
             <p className="text-[11px] text-muted-foreground">{studentMeta?.latest_term ? `ข้อมูลล่าสุดจากแหล่งข้อมูล: ภาคเรียน ${studentMeta.latest_term}` : 'เลือกภาคเรียนเพื่อแยกข้อมูลนักศึกษาให้ตรงกับบันทึก'}</p>
           </div>
         </div>
-        <Button type="button" variant="outline" size="sm" onClick={() => router.get('/students', { ...data, refresh: true }, { preserveState: true, replace: true })}>
+        <Button type="button" variant="outline" size="sm" onClick={() => router.get('/students', { ...data, refresh: 1 }, { preserveState: true, replace: true })}>
           <ArrowClockwise size={14} weight="duotone" className="text-primary" />
           ดึงข้อมูลล่าสุด
         </Button>

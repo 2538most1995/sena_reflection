@@ -11,6 +11,7 @@ use App\Services\EducationLevelService;
 use App\Services\StudentApiService;
 use Illuminate\Http\Request;
 use Illuminate\Pagination\LengthAwarePaginator;
+use Illuminate\Support\Arr;
 use Illuminate\Support\Collection;
 use Illuminate\Support\Facades\Log;
 use Inertia\Inertia;
@@ -85,8 +86,12 @@ class StudentDirectoryController extends Controller
             'year' => ['nullable', 'regex:/^25\d{2}$/'],
             'semester' => ['nullable', 'in:1,2,3'],
             'term' => ['nullable', 'regex:/^[123]\/25\d{2}$/'],
-            'refresh' => ['nullable', 'boolean'],
+            // Older Inertia clients serialize GET booleans as literal strings.
+            'refresh' => ['nullable', 'in:0,1,true,false'],
+        ], [
+            'refresh.in' => 'คำขอดึงข้อมูลไม่ถูกต้อง กรุณาโหลดหน้าใหม่แล้วลองอีกครั้ง',
         ]);
+        unset($filters['refresh']);
         if ($this->api->isSdl() && $this->terms->fromFilters($filters) === null && ($knownTerm = $this->api->latestKnownTerm()) !== null) {
             $filters['term'] = $knownTerm;
         }
@@ -97,11 +102,22 @@ class StudentDirectoryController extends Controller
         $studentMeta = [];
 
         try {
-            [$rawRows, $studentMeta] = $this->api->fetch(['limit' => 1000, 'status' => 'active', ...$filters], true, $request->boolean('refresh'));
+            // Use the same cache key for equivalent form, direct and refresh visits.
+            $query = array_filter([
+                'limit' => 1000,
+                'status' => 'active',
+                'q' => $filters['q'] ?? null,
+                'level' => ($filters['level'] ?? 'all') === 'all' ? null : $filters['level'],
+                'term' => $this->terms->fromFilters($filters),
+            ], static fn ($value) => $value !== null && $value !== '');
+            [$rawRows, $studentMeta] = $this->api->fetch($query, true, $request->boolean('refresh'));
+            if ($studentMeta['stale'] ?? false) {
+                $notice = 'ดึงข้อมูลใหม่ไม่สำเร็จ กำลังแสดงรายชื่อที่ดึงได้ครั้งล่าสุด';
+            }
             $rows = $rawRows->map(fn (array $row) => $this->safeRow($row));
             $rows = $this->filterForUser($rows, $user);
 
-            if ($rows->isEmpty() && $this->terms->fromFilters($filters) !== null) {
+            if ($notice === null && $rows->isEmpty() && $this->terms->fromFilters($filters) !== null) {
                 $notice = 'ไม่พบรายชื่อนักศึกษาสำหรับภาคเรียน '.$this->terms->fromFilters($filters).' จากแหล่งข้อมูลที่ตั้งค่าไว้';
             }
 
@@ -308,7 +324,7 @@ class StudentDirectoryController extends Controller
             $rows->count(),
             $perPage,
             $page,
-            ['path' => $request->url(), 'query' => $request->query()]
+            ['path' => $request->url(), 'query' => Arr::except($request->query(), 'refresh')]
         );
     }
 
