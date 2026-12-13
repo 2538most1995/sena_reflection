@@ -1,11 +1,11 @@
 import type { JSONContent } from '@tiptap/core'
 import {
   AlignmentType, BorderStyle, Document as DocxDocument, ExternalHyperlink, Footer, Header,
-  HeadingLevel, HeightRule, HorizontalPositionRelativeFrom, ImageRun, LevelFormat, LineRuleType,
-  Packer, PageBreak, PageNumber, Paragraph, ShadingType, Table, TableCell, TableRow,
+  HeadingLevel, HorizontalPositionRelativeFrom, ImageRun, LeaderType, LevelFormat, LineRuleType,
+  Packer, PageBreak, PageNumber, Paragraph, ShadingType, Tab, TabStopType, Table, TableCell, TableRow,
   TableLayoutType, TextRun, TextWrappingSide, TextWrappingType, UnderlineType, VerticalPositionRelativeFrom, WidthType,
 } from 'docx'
-import type { ICropOptions, IFloating, IImageOptions, ILevelsOptions, IParagraphOptions, IRunOptions, ParagraphChild } from 'docx'
+import type { ICropOptions, IFloating, IImageOptions, ILevelsOptions, IParagraphOptions, IRunOptions, ParagraphChild, TabStopDefinition } from 'docx'
 import { ShapeRun } from 'docx/shapes'
 import { MM_TO_PX, pageDimensions } from './document-model'
 import type { DocumentObject, WebDocument } from './document-model'
@@ -45,10 +45,13 @@ const attrsOf = (node: JSONContent) => node.attrs || {}
 const childrenOf = (node: JSONContent) => node.content || []
 const pxToTwips = (value: number) => Math.round(value * 15)
 const recordNodeTypes = new Set(['recordInfoRow', 'recordInfoCell', 'recordSectionTitle', 'recordBody', 'recordSignature', 'recordGroup'])
-const noBorder = { style: BorderStyle.NONE, size: 0, color: '000000' } as const
+const recordFont = 'TH Sarabun New'
 const dottedBorder = { style: BorderStyle.DOTTED, size: 4, color: '000000', space: 0 } as const
-const noTableBorders = { top: noBorder, right: noBorder, bottom: noBorder, left: noBorder, insideHorizontal: noBorder, insideVertical: noBorder }
-const noCellBorders = { top: noBorder, right: noBorder, bottom: noBorder, left: noBorder }
+function recordRun(context: Context, extraPt = 0): IRunOptions {
+  const size = Math.round((numberValue(context.model.pageSettings.fontSize, 16) + extraPt) * 2)
+  return { font: recordFont, size, sizeComplexScript: size, color: '000000' }
+}
+
 const paragraphAlignments: Record<string, IParagraphOptions['alignment']> = { left: AlignmentType.LEFT, center: AlignmentType.CENTER, right: AlignmentType.RIGHT, justify: AlignmentType.JUSTIFIED, 'thai-distributed': AlignmentType.THAI_DISTRIBUTE }
 
 function hexColor(value: unknown): string | undefined {
@@ -91,10 +94,6 @@ function recordSpacer(height = 0, borderTop = false): Paragraph {
   })
 }
 
-function recordCellChildren(blocks: Block[]): Block[] {
-  return blocks.length && blocks[blocks.length - 1] instanceof Paragraph ? blocks : [...blocks, recordSpacer()]
-}
-
 function tableRows(node: JSONContent): JSONContent[] {
   return childrenOf(node).flatMap(child => child.type === 'tableRowGroup' ? tableRows(child) : child.type === 'tableRow' ? [child] : [])
 }
@@ -119,6 +118,7 @@ function runOptions(node: JSONContent): IRunOptions {
     if (mark.type === 'code') result.font = 'Courier New'
     if (mark.type === 'textStyle') {
       if (typeof attrs.fontFamily === 'string' && attrs.fontFamily) result.font = attrs.fontFamily.split(',')[0].trim().replace(/^["']|["']$/g, '')
+      if (result.font === 'THSarabunNew') result.font = recordFont
       if (attrs.fontSize) {
         const size = parseFloat(String(attrs.fontSize)) * (String(attrs.fontSize).endsWith('px') ? 0.75 : 1)
         if (Number.isFinite(size) && size > 0) { result.size = Math.round(size * 2); result.sizeComplexScript = Math.round(size * 2) }
@@ -334,13 +334,15 @@ async function objectRun(object: DocumentObject, context: Context, forceInline =
   })
 }
 
-async function paragraph(node: JSONContent, context: Context, list?: ListContext): Promise<Paragraph> {
+async function paragraph(node: JSONContent, context: Context, list?: ListContext, preparedRuns?: ParagraphChild[]): Promise<Paragraph> {
   const attrs = attrsOf(node)
   recordOffsetWarning(node, context)
   const isTitle = attrs.role === 'recordTitle'
   const isSignaturePart = ['signatureName', 'signaturePosition', 'signatureLine'].includes(String(attrs.role))
-  const defaults = context.paragraphDefaults || {}
-  const runs = await inlineChildren(node, isTitle ? { ...context, runDefaults: { ...context.runDefaults, font: 'THSarabunNew', size: 40, sizeComplexScript: 40, bold: true, boldComplexScript: true } } : context)
+  const defaults: IParagraphOptions = context.paragraphDefaults || (attrs.recordLine ? {
+    spacing: { line: pxToTwips(26), lineRule: LineRuleType.EXACT },
+  } : {})
+  const runs = preparedRuns ?? await inlineChildren(node, isTitle ? { ...context, runDefaults: { ...context.runDefaults, ...recordRun(context, 4), bold: true, boldComplexScript: true } } : context)
   const attached = [...context.objectsByParagraph.get(String(attrs.id || '')) || []]
   if (!context.pagination.pageHasAnchor) {
     attached.push(...context.objectsByPage.get(context.pagination.explicitPage) || [])
@@ -365,12 +367,23 @@ async function paragraph(node: JSONContent, context: Context, list?: ListContext
   const indent = {
     ...defaults.indent,
     ...(list && !list.first ? { left: 360 * (list.level + 1) } : {}),
-    ...(attrs.indent ? { left: mmToTwips(numberValue(attrs.indent)) } : {}),
-    ...(attrs.rightIndent !== null && attrs.rightIndent !== undefined ? { right: mmToTwips(numberValue(attrs.rightIndent)) } : {}),
+    ...(attrs.indent ? { left: numberValue(defaults.indent?.left) + mmToTwips(numberValue(attrs.indent)) } : {}),
+    ...(attrs.rightIndent ? { right: numberValue(defaults.indent?.right) + mmToTwips(numberValue(attrs.rightIndent)) } : {}),
     ...(attrs.firstIndent !== null && attrs.firstIndent !== undefined ? numberValue(attrs.firstIndent) < 0
       ? { firstLine: undefined, hanging: pxToTwips(-numberValue(attrs.firstIndent)) }
       : { firstLine: pxToTwips(numberValue(attrs.firstIndent)), hanging: undefined } : {}),
   }
+  // Match the PDF line grid for template text, but let images and larger fonts expand it.
+  const exactLine = defaults.spacing?.lineRule === LineRuleType.EXACT
+  const needsRoom = (child: JSONContent): boolean => {
+    if (child.type === 'image') return true
+    if (child.type !== 'text') return childrenOf(child).some(needsRoom)
+    const size = numberValue(runOptions(child).size ?? context.runDefaults?.size, 32)
+    return size * 10 > numberValue(defaultLine)
+  }
+  const lineRule = attrs.lineHeight || isTitle ? LineRuleType.AUTO
+    : exactLine && childrenOf(node).some(needsRoom) ? LineRuleType.AT_LEAST
+    : defaults.spacing?.lineRule || LineRuleType.AUTO
   const options: IParagraphOptions = {
     ...defaults,
     children: runs, heading, alignment,
@@ -378,7 +391,7 @@ async function paragraph(node: JSONContent, context: Context, list?: ListContext
       before: Math.max(0, numberValue(attrs.spaceBefore, numberValue(defaults.spacing?.before) / 20)) * 20,
       after: Math.max(mmToTwips(photoExtent), Math.max(0, numberValue(attrs.spaceAfter, isTitle ? 6 : isSignaturePart ? 0 : numberValue(defaults.spacing?.after, 160) / 20)) * 20),
       line: attrs.lineHeight ? Math.round(Math.max(0.5, numberValue(attrs.lineHeight, 1.5)) * 240) : defaultLine,
-      lineRule: attrs.lineHeight || isTitle ? LineRuleType.AUTO : defaults.spacing?.lineRule || LineRuleType.AUTO,
+      lineRule,
     },
     indent: Object.keys(indent).length ? indent : undefined,
     numbering: list?.first ? { reference: list.reference, level: Math.min(8, list.level) } : undefined,
@@ -390,49 +403,58 @@ async function paragraph(node: JSONContent, context: Context, list?: ListContext
   return new Paragraph(options)
 }
 
-async function recordInfoRow(node: JSONContent, context: Context): Promise<Table | null> {
-  const attrs = attrsOf(node)
-  const sourceCells = childrenOf(node)
-  if (!sourceCells.length) return null
-  const compact = !!attrs.compact
+// Word tab stops are relative to the page's text area, including for indented signatures.
+async function recordInfoRow(node: JSONContent, context: Context): Promise<Paragraph | null> {
+  const cells = childrenOf(node)
+  if (!cells.length) return null
+  const compact = !!attrsOf(node).compact
   const width = contentWidth(context)
-  const requested = sourceCells.map(cell => {
-    const attrs = attrsOf(cell)
-    return Math.max(0, attrs.unit === 'px' ? pxToTwips(numberValue(attrs.width)) : width * numberValue(attrs.width) / 100)
-  })
-  const total = requested.reduce((sum, value) => sum + value, 0)
-  const autoCount = requested.filter(value => !value).length
-  const columnWidths = requested.map(value => Math.max(1, Math.round(value ? value * (total > width ? width / total : 1) : Math.max(0, width - total) / Math.max(1, autoCount))))
-  const cells: TableCell[] = []
-  for (const [index, cell] of sourceCells.entries()) {
-    const cellAttrs = attrsOf(cell)
-    recordOffsetWarning(cell, context)
-    const childContext: Context = {
-      ...context,
-      paragraphDefaults: {
-        alignment: AlignmentType.LEFT, keepLines: true, wordWrap: cellAttrs.nowrap ? false : undefined,
-        spacing: { before: 0, after: 0, line: pxToTwips(26), lineRule: LineRuleType.AT_LEAST },
-      },
-      runDefaults: { font: 'THSarabunNew', size: 32, sizeComplexScript: 32, color: '000000' },
-    }
-    const content = await paragraph({ ...cell, type: 'paragraph', attrs: { ...cellAttrs, spaceBefore: 0, spaceAfter: 0 } }, childContext)
-    cells.push(new TableCell({
-      children: [content],
-      width: compact
-        ? requested[index] ? { type: WidthType.DXA, size: Math.round(requested[index]) } : { type: WidthType.AUTO, size: 0 }
-        : { type: WidthType.DXA, size: columnWidths[index] },
-      borders: { ...noCellBorders, bottom: cellAttrs.dotted && !cellAttrs.label ? dottedBorder : noBorder },
-      margins: { top: 0, right: 0, bottom: 0, left: 0 },
-    }))
+  const defaults = context.paragraphDefaults || {}
+  const offset = numberValue(defaults.indent?.left)
+  const runs: ParagraphChild[] = []
+  const tabStops: TabStopDefinition[] = []
+  const font = recordRun(context)
+  const tab = (position: number, type: TabStopDefinition['type'], dotted = false) => {
+    const target = Math.round(offset + Math.min(position, width - 1))
+    if (target <= (tabStops.at(-1)?.position ?? offset)) return
+    tabStops.push({ position: target, type, leader: dotted ? LeaderType.DOT : undefined })
+    runs.push(new TextRun({ ...font, children: [new Tab()] }))
   }
-  return new Table({
-    rows: [new TableRow({ children: cells, cantSplit: true, height: { value: pxToTwips(26), rule: HeightRule.ATLEAST } })],
-    width: { type: compact ? WidthType.AUTO : WidthType.DXA, size: compact ? 0 : width },
-    alignment: compact ? AlignmentType.CENTER : AlignmentType.LEFT,
-    layout: compact ? TableLayoutType.AUTOFIT : TableLayoutType.FIXED,
-    columnWidths: compact ? undefined : columnWidths,
-    borders: noTableBorders, margins: { top: 0, right: 0, bottom: 0, left: 0 },
+  const sizes = cells.map(cell => {
+    const attrs = attrsOf(cell)
+    return attrs.unit === 'px' ? pxToTwips(numberValue(attrs.width)) : width * numberValue(attrs.width) / 100
   })
+  const total = sizes.reduce((sum, size) => sum + size, 0)
+  const auto = Math.max(0, width - total) / Math.max(1, sizes.filter(size => !size).length)
+  // A line without a trailing role is centred together with the signing label.
+  let start = compact && !textOf(cells[cells.length - 1]) ? Math.min(auto / 2, pxToTwips(20)) : 0
+  for (const [index, cell] of cells.entries()) {
+    recordOffsetWarning(cell, context)
+    const attrs = attrsOf(cell)
+    const size = sizes[index] ? sizes[index] * Math.min(1, width / total) : auto
+    const end = start + size
+    const dotted = attrs.dotted && !attrs.label
+    if (dotted && !childrenOf(cell).length) {
+      tab(end, TabStopType.LEFT, true)
+    } else if (childrenOf(cell).length) {
+      if (compact && index === 0 && !sizes[index]) tab(end, TabStopType.RIGHT)
+      else if (dotted && attrs.textAlign !== 'left') {
+        if (attrs.textAlign === 'right') tab(end - 60, TabStopType.RIGHT)
+        else tab(start + size / 2, TabStopType.CENTER)
+      } else tab(start, TabStopType.LEFT)
+      const runDefaults = dotted ? { ...font, underline: { type: UnderlineType.DOTTED } } : font
+      runs.push(...await inlineChildren(cell, { ...context, runDefaults }))
+    }
+    start = end
+  }
+  return paragraph(node, {
+    ...context, runDefaults: font,
+    paragraphDefaults: {
+      ...defaults, tabStops, keepLines: true,
+      alignment: cells.length === 1 ? paragraphAlignments[String(attrsOf(cells[0]).textAlign)] : AlignmentType.LEFT,
+      spacing: { before: 0, after: compact ? 0 : pxToTwips(5), line: pxToTwips(compact ? 24 : 26), lineRule: LineRuleType.EXACT },
+    },
+  }, undefined, runs)
 }
 
 async function recordBlocks(node: JSONContent, context: Context): Promise<Block[]> {
@@ -445,8 +467,8 @@ async function recordBlocks(node: JSONContent, context: Context): Promise<Block[
   if (node.type === 'recordSectionTitle') {
     return [await paragraph({ ...node, type: 'paragraph', attrs: { ...attrs, spaceBefore: undefined } }, {
       ...context,
-      runDefaults: { font: 'THSarabunNew', size: 34, sizeComplexScript: 34, bold: true, boldComplexScript: true, color: '000000' },
-      paragraphDefaults: { keepNext: true, keepLines: true, spacing: { before: pxToTwips(Math.max(0, numberValue(attrs.spaceBefore))), after: 0, line: pxToTwips(26), lineRule: LineRuleType.AT_LEAST } },
+      runDefaults: { ...recordRun(context, 1), bold: true, boldComplexScript: true },
+      paragraphDefaults: { keepNext: true, keepLines: true, spacing: { before: pxToTwips(Math.max(0, numberValue(attrs.spaceBefore))), after: 0, line: pxToTwips(27), lineRule: LineRuleType.EXACT } },
     })]
   }
   if (node.type === 'recordBody') {
@@ -454,41 +476,26 @@ async function recordBlocks(node: JSONContent, context: Context): Promise<Block[
     const alignment = paragraphAlignments[String(attrs.align)] || AlignmentType.JUSTIFIED
     const bodyContext: Context = {
       ...context,
-      runDefaults: { font: 'THSarabunNew', size: 32, sizeComplexScript: 32, color: '000000' },
+      runDefaults: recordRun(context),
       paragraphDefaults: {
         alignment, keepNext: false, keepLines: false,
-        spacing: { before: 0, after: pxToTwips(Math.max(0, numberValue(attrs.spaceAfter))), line, lineRule: LineRuleType.AT_LEAST },
+        spacing: { before: 0, after: pxToTwips(Math.max(0, numberValue(attrs.spaceAfter))), line, lineRule: LineRuleType.EXACT },
         indent: { firstLine: pxToTwips(Math.max(0, numberValue(attrs.firstIndent, 42))) },
-        border: { bottom: dottedBorder },
+        border: { bottom: dottedBorder, between: dottedBorder },
       },
     }
-    context.warnings.add('DOCX ใช้เส้นจุดใต้ย่อหน้าและขอบพื้นที่เนื้อหาแทนเส้นบรรทัดซ้ำของแม่แบบ; ใช้ PDF เมื่อต้องการคงเส้นบรรทัดเดิม')
-    const output: Block[] = []
-    let pending: JSONContent[] = []
-    let first = true
-    const flush = async () => {
-      if (!pending.length) return
-      const blocks = await convertBlocks(pending, bodyContext)
-      output.push(new Table({
-        rows: [new TableRow({
-          children: [new TableCell({ children: recordCellChildren(blocks), borders: { ...noCellBorders, bottom: dottedBorder }, margins: { top: 0, right: 0, bottom: 0, left: 0 } })],
-          height: { value: (first ? Math.max(1, Math.ceil(numberValue(attrs.minLines, 1))) : 1) * line, rule: HeightRule.ATLEAST },
-        })],
-        width: { type: WidthType.DXA, size: contentWidth(context) },
-        columnWidths: [contentWidth(context)], borders: noTableBorders,
-        margins: { top: 0, right: 0, bottom: 0, left: 0 }, layout: TableLayoutType.FIXED,
-      }))
-      pending = []
-      first = false
-    }
-    for (const child of childrenOf(node)) {
-      if (child.type === 'pageBreak') {
-        await flush()
-        output.push(...await convertBlocks([child], context))
-      } else pending.push(child)
-    }
-    await flush()
-    return output
+    context.warnings.add('Word แสดงเส้นจุดใต้ย่อหน้า ส่วน PDF แสดงเส้นบรรทัดซ้ำทุกบรรทัด')
+    const children = childrenOf(node)
+    // Only the first paragraph inherits the template's first-line indent.
+    const blocks = await convertBlocks(children.map((child, index) =>
+      index && child.type === 'paragraph' && child.attrs?.firstIndent == null
+        ? { ...child, attrs: { ...child.attrs, firstIndent: 0 } }
+        : child), bodyContext)
+    // Keep blank writing lines editable, without splitting wrapped text into fixed rows.
+    const lines = children.reduce((count, child) => count + (child.type === 'pageBreak' ? 0 : textOf(child).split('\n').length), 0)
+    const minimum = Math.min(100, Math.max(1, numberValue(attrs.minLines, 1)))
+    for (let n = lines; n < minimum; n++) blocks.push(await paragraph({ type: 'paragraph', attrs: { firstIndent: 0 } }, bodyContext))
+    return blocks
   }
   if (node.type === 'recordSignature') {
     const width = Math.max(1, Math.min(contentWidth(context), pxToTwips(numberValue(attrs.width, 430))))
@@ -501,20 +508,30 @@ async function recordBlocks(node: JSONContent, context: Context): Promise<Block[
       attrs: { textAlign: 'center' },
       content: [{ type: 'image', attrs: { src: attrs.src, assetId: attrs.assetId, width: imageWidth * imageScale, height: imageHeight * imageScale, alt: 'ลายเซ็น' } }],
     }] : []
-    const blocks = await convertBlocks([...signature, ...children], {
-      ...context, availableWidth: width,
-      runDefaults: { font: 'THSarabunNew', size: 32, sizeComplexScript: 32, color: '000000' },
-      paragraphDefaults: { alignment: AlignmentType.CENTER, keepLines: true, spacing: { before: 0, after: 0, line: pxToTwips(26), lineRule: LineRuleType.AT_LEAST } },
-    })
-    if (attrs.signatureEnabled && attrs.imagePlacement?.space > 0) blocks.unshift(recordSpacer(attrs.imagePlacement.space))
-    const alignment = ({ left: AlignmentType.LEFT, center: AlignmentType.CENTER, right: AlignmentType.RIGHT } as Record<string, IParagraphOptions['alignment']>)[String(attrs.align)] || AlignmentType.RIGHT
-    const top = Math.max(0, numberValue(attrs.marginTop, 16))
-    return [...top ? [recordSpacer(top)] : [], new Table({
-      rows: [new TableRow({ children: [new TableCell({ children: recordCellChildren(blocks), width: { type: WidthType.DXA, size: width }, borders: noCellBorders, margins: { top: 0, right: 0, bottom: 0, left: 0 } })], cantSplit: true })],
-      width: { type: WidthType.DXA, size: width }, columnWidths: [width],
-      alignment, borders: noTableBorders, layout: TableLayoutType.FIXED,
-      margins: { top: 0, right: 0, bottom: 0, left: 0 },
-    })]
+    const free = contentWidth(context) - width
+    const base = attrs.align === 'left' ? 0 : attrs.align === 'center' ? free / 2 : free
+    const left = Math.round(Math.max(0, Math.min(free, base + pxToTwips(numberValue(attrs.offsetX)))))
+    const space = attrs.signatureEnabled ? numberValue(attrs.imagePlacement?.space) : 0
+    const top = Math.max(0, numberValue(attrs.marginTop, 16) + numberValue(attrs.offsetY) + space)
+    const parts = [...signature, ...children]
+    const blocks: Block[] = []
+    for (const [index, part] of parts.entries()) {
+      const partAttrs = attrsOf(part)
+      const padded = { ...part, attrs: {
+        ...partAttrs,
+        spaceBefore: numberValue(partAttrs.spaceBefore) + (index === 0 ? top * 0.75 : 0),
+        spaceAfter: numberValue(partAttrs.spaceAfter) + (index === parts.length - 1 ? 4.5 : 0),
+      } }
+      blocks.push(...await convertBlocks([padded], {
+        ...context, availableWidth: width, runDefaults: recordRun(context),
+        paragraphDefaults: {
+          indent: { left, right: free - left }, alignment: AlignmentType.CENTER,
+          keepLines: true, keepNext: index < parts.length - 1,
+          spacing: { before: 0, after: 0, line: pxToTwips(24), lineRule: LineRuleType.EXACT },
+        },
+      }))
+    }
+    return blocks
   }
   if (node.type === 'recordGroup') {
     const top = Math.max(0, numberValue(attrs.spaceBefore))
@@ -522,6 +539,37 @@ async function recordBlocks(node: JSONContent, context: Context): Promise<Block[
     return [...top || borderTop ? [recordSpacer(top, borderTop)] : [], ...await convertBlocks(childrenOf(node), context)]
   }
   return [await paragraph({ ...node, type: 'paragraph' }, context)]
+}
+
+// RecordEditorTemplate supplies a five-column attendance list. Keep other authored tables intact.
+function isRoster(node: JSONContent): boolean {
+  const rows = tableRows(node)
+  if (attrsOf(node).columnSize !== '8,20,32,22,18' && textOf(rows[0] || {}) !== 'ลำดับที่\nรหัสนักศึกษา\nชื่อ - ชื่อสกุล\nลายมือชื่อ\nหมายเหตุ') return false
+  return rows.length > 0 && childrenOf(rows[0]).every(cell => cell.type === 'tableHeader')
+    && rows.every(row => childrenOf(row).length === 5 && childrenOf(row).every(cell =>
+      childrenOf(cell).length === 1 && childrenOf(cell)[0].type === 'paragraph'
+      && numberValue(cell.attrs?.colspan, 1) === 1 && numberValue(cell.attrs?.rowspan, 1) === 1))
+}
+
+async function rosterParagraphs(node: JSONContent, context: Context): Promise<Paragraph[]> {
+  const result: Paragraph[] = []
+  const width = contentWidth(context)
+  const font = recordRun(context)
+  const tabStops = [0.11, 0.31, 0.63, 0.82].map(position => ({ type: TabStopType.LEFT, position: Math.round(position * width) }))
+  for (const [index, row] of tableRows(node).entries()) {
+    const runs: ParagraphChild[] = []
+    for (const [column, cell] of childrenOf(row).entries()) {
+      if (column) runs.push(new TextRun({ ...font, children: [new Tab()] }))
+      const runDefaults = index ? font : { ...font, bold: true, boldComplexScript: true }
+      runs.push(...await inlineChildren(childrenOf(cell)[0], { ...context, runDefaults }))
+    }
+    result.push(new Paragraph({
+      children: runs, tabStops, keepNext: index === 0, keepLines: true,
+      spacing: { before: 0, after: 0, line: pxToTwips(44), lineRule: LineRuleType.AT_LEAST },
+      border: { bottom: dottedBorder, between: dottedBorder },
+    }))
+  }
+  return result
 }
 
 async function convertBlocks(nodes: JSONContent[], context: Context, list?: ListContext): Promise<Block[]> {
@@ -541,9 +589,11 @@ async function convertBlocks(nodes: JSONContent[], context: Context, list?: List
         level: index, format: node.type === 'bulletList' ? LevelFormat.BULLET : LevelFormat.DECIMAL,
         text: node.type === 'bulletList' ? ['•', '◦', '▪'][index % 3] : `%${index + 1}.`, start,
         alignment: AlignmentType.LEFT,
-        style: { run: { font: context.recordTemplate ? 'THSarabunNew' : 'Sarabun' }, paragraph: { indent: { left: 360 * (index + 1), hanging: 240 } } },
+        style: { run: { font: context.recordTemplate ? recordFont : 'Sarabun' }, paragraph: { indent: { left: 360 * (index + 1), hanging: 240 } } },
       })) })
       for (const item of childrenOf(node)) output.push(...await convertBlocks(childrenOf(item), context, { reference, level, first: true }))
+    } else if (node.type === 'table' && context.model.pageSettings.template === 'weekly-record' && isRoster(node)) {
+      output.push(...await rosterParagraphs(node, context))
     } else if (node.type === 'table') {
       const rows: TableRow[] = []
       for (const row of tableRows(node)) {
@@ -632,13 +682,14 @@ export async function buildDocumentDocx(model: WebDocument, options: DocxExportO
     footerRuns.push(new TextRun({ children: ['หน้า ', PageNumber.CURRENT, ' / ', PageNumber.TOTAL_PAGES] }))
   }
   const document = new DocxDocument({
+    compatibility: context.recordTemplate ? { doNotExpandShiftReturn: true } : undefined,
     title: model.title, creator: 'Sena Reflection', revision: model.revision,
     background: { color: hexColor(settings.background) || 'FFFFFF' },
     styles: { default: {
-      document: { run: { font: context.recordTemplate ? 'THSarabunNew' : 'Sarabun', size: 32, sizeComplexScript: 32, color: context.recordTemplate ? '000000' : '172033', language: { value: 'th-TH' } }, paragraph: { spacing: { after: 160, line: 360, lineRule: LineRuleType.AUTO } } },
-      heading1: { run: { font: context.recordTemplate ? 'THSarabunNew' : 'Sarabun', size: 60, sizeComplexScript: 60, bold: true, boldComplexScript: true, color: '172033' }, paragraph: { spacing: { before: 280, after: 160 } } },
-      heading2: { run: { font: context.recordTemplate ? 'THSarabunNew' : 'Sarabun', size: 46, sizeComplexScript: 46, bold: true, boldComplexScript: true, color: '172033' }, paragraph: { spacing: { before: 240, after: 160 } } },
-      heading3: { run: { font: context.recordTemplate ? 'THSarabunNew' : 'Sarabun', size: 38, sizeComplexScript: 38, bold: true, boldComplexScript: true, color: '172033' }, paragraph: { spacing: { before: 200, after: 160 } } },
+      document: { run: { ...(context.recordTemplate ? recordRun(context) : { font: 'Sarabun', size: 32, sizeComplexScript: 32, color: '172033' }), language: { value: 'th-TH' } }, paragraph: { spacing: { after: 160, line: 360, lineRule: LineRuleType.AUTO } } },
+      heading1: { run: { font: context.recordTemplate ? recordFont : 'Sarabun', size: 60, sizeComplexScript: 60, bold: true, boldComplexScript: true, color: '172033' }, paragraph: { spacing: { before: 280, after: 160 } } },
+      heading2: { run: { font: context.recordTemplate ? recordFont : 'Sarabun', size: 46, sizeComplexScript: 46, bold: true, boldComplexScript: true, color: '172033' }, paragraph: { spacing: { before: 240, after: 160 } } },
+      heading3: { run: { font: context.recordTemplate ? recordFont : 'Sarabun', size: 38, sizeComplexScript: 38, bold: true, boldComplexScript: true, color: '172033' }, paragraph: { spacing: { before: 200, after: 160 } } },
     } },
     numbering: { config: context.numbering },
     sections: [{

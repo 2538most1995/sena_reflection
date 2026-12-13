@@ -329,7 +329,7 @@ test('the complete record template exports native header fields, ruled bodies an
   const model = recordTemplateFixture()
   const { xml, zip, warnings } = await archive(model)
   const styles = await zip.file('word/styles.xml').async('string')
-  assert.match(styles, /w:ascii="THSarabunNew"/)
+  assert.match(styles, /w:ascii="TH Sarabun New"/)
   assert.match(styles, /w:sz w:val="32"/)
   const title = paragraphWith(xml, 'บันทึกหลังการจัดการเรียนรู้')
   assert.match(title, /w:jc w:val="center"/)
@@ -343,20 +343,31 @@ test('the complete record template exports native header fields, ruled bodies an
   const body = paragraphWith(xml, 'ผู้เรียนสามารถอ่านและเขียนภาษาไทยได้ถูกต้อง')
   assert.match(body, /w:jc w:val="both"/)
   assert.match(body, /w:firstLine="630"/)
-  assert.match(body, /w:line="390" w:lineRule="atLeast"/)
+  assert.match(body, /w:line="390" w:lineRule="exact"/)
   assert.match(body, /w:after="0"/)
   assert.match(body, /w:bottom w:val="dotted"/)
-  assert.match(xml, /w:trHeight w:val="1170" w:hRule="atLeast"/)
+  assert.match(body, /w:between w:val="dotted"/)
+  assert.doesNotMatch(xml, /<w:(?:tbl|tc|tr|txbxContent)\b/)
+  assert.match(await zip.file('word/settings.xml').async('string'), /<w:doNotExpandShiftReturn\/>/)
+  const section = xml.slice(xml.indexOf(body), xml.indexOf('๒. สภาพปัญหา'))
+  assert.equal((section.match(/<w:bottom w:val="dotted"/g) || []).length, 3, 'two editable blank paragraphs complete the three writing lines')
   for (const value of ['ภาษาไทยเพื่อการสื่อสาร', 'พท11001', 'กลุ่มตำบลเสนา', 'ประถมศึกษา', '23 ตุลาคม 2569', '1/2569', '3 คน มาเรียน 2 คน']) assert.ok(xml.includes(value))
-  const tableBorders = xml.match(/<w:tblBorders>[\s\S]*?<\/w:tblBorders>/g) || []
-  assert.ok(tableBorders.length >= 15)
-  assert.ok(tableBorders.every(borders => !borders.includes('w:val="single"') && !borders.includes('w:val="dotted"')), 'the native layout tables must have no visible grid')
-  assert.equal((xml.match(/w:tblW w:type="dxa" w:w="6450"/g) || []).length, 3, 'each signature is an editable 430 px block')
-  assert.equal((xml.match(/w:tblLayout w:type="autofit"/g) || []).length, 3, 'signature line labels stay in compact nested tables')
-  assert.equal((xml.match(/w:tcW w:type="dxa" w:w="2700"/g) || []).length, 3, 'the signature dot widths remain 180 px')
+  const subject = paragraphWith(xml, 'ภาษาไทยเพื่อการสื่อสาร')
+  assert.match(subject, /รายวิชา.*<w:tab\/>.*ภาษาไทยเพื่อการสื่อสาร.*รหัสวิชา.*พท11001/)
+  assert.match(subject, /w:tab w:val="center"/)
+  const signingLines = (xml.match(/<w:p>.*?<\/w:p>/g) || []).filter(p => p.includes('(ลงชื่อ)'))
+  assert.equal(signingLines.length, 3)
+  for (const line of signingLines) {
+    const tabs = [...line.matchAll(/w:pos="(\d+)"/g)]
+    assert.equal(Number(tabs[1][1]) - Number(tabs[0][1]), 2700, '180 px signing line')
+    assert.match(line, /w:leader="dot"/)
+    assert.match(line, /<w:keepNext\/>/)
+  }
   for (const name of ['นายครูทดสอบ ใจดี', 'นางหัวหน้างาน เรียนรู้', 'นายผู้อำนวยการ พัฒนา']) {
     const paragraph = paragraphWith(xml, name)
     assert.match(paragraph, /w:jc w:val="center"/)
+    assert.match(paragraph, /<w:keepNext\/>/)
+    assert.match(paragraph, /w:left="3188" w:right="0"/)
     assert.equal((xml.match(new RegExp(name, 'g')) || []).length, 1, 'signature names must not be duplicated or omitted')
   }
   assert.equal((xml.match(/\(ลงชื่อ\)/g) || []).length, 3)
@@ -414,11 +425,55 @@ test('manual page breaks within a record body remain outside native Word tables'
   const { xml } = await archive(model)
   assert.ok(xml.indexOf('เนื้อหาก่อนขึ้นหน้า') < xml.indexOf('w:br w:type="page"'))
   assert.ok(xml.indexOf('เนื้อหาหลังขึ้นหน้า') > xml.indexOf('w:br w:type="page"'))
-  const tables = xml.match(/<w:tbl>[\s\S]*?<\/w:tbl>/g) || []
-  assert.equal(tables.length, 2)
-  assert.ok(tables.every(table => !table.includes('w:br w:type="page"')), 'Word may ignore page breaks nested in a cell')
-  assert.match(tables[0], /w:trHeight w:val="780"/)
-  assert.match(tables[1], /w:trHeight w:val="390"/)
+  assert.doesNotMatch(xml, /<w:tbl\b/)
+  assert.equal((xml.match(/w:br w:type="page"/g) || []).length, 1)
+})
+
+test('weekly attendance exports one tabbed paragraph per student and keeps identifiers, blanks and inline marks', async () => {
+  const model = recordTemplateFixture()
+  model.pageSettings.template = 'weekly-record'
+  const row = (values, header = false) => ({ type: 'tableRow', content: values.map(text => ({
+    type: header ? 'tableHeader' : 'tableCell', content: [paragraph(text)],
+  })) })
+  const roster = { type: 'table', attrs: { columnSize: '8,20,32,22,18' }, content: [
+    row(['ลำดับที่', 'รหัสนักศึกษา', 'ชื่อ - ชื่อสกุล', 'ลายมือชื่อ', 'หมายเหตุ'], true),
+    row(['1', '00123', 'ผู้เรียนทดสอบ', '', 'พบกลุ่ม']),
+  ] }
+  roster.content[1].content[2].content[0].content[0].marks = [{ type: 'italic' }]
+  model.content.content.push({ type: 'pageBreak' }, paragraph('บัญชีรายชื่อผู้เรียน', { role: 'recordTitle' }), roster)
+  const { xml } = await archive(model)
+  assert.doesNotMatch(xml, /<w:tbl\b/)
+  const student = paragraphWith(xml, '00123')
+  assert.equal((student.match(/<w:tab\/>/g) || []).length, 4)
+  assert.match(student, /00123.*<w:i\/>.*ผู้เรียนทดสอบ.*พบกลุ่ม/)
+  assert.match(paragraphWith(xml, 'ลายมือชื่อ'), /<w:b\/>/)
+})
+
+test('signature image and text share the centred paragraph width without clipping or losing right indentation', async () => {
+  const model = recordTemplateFixture()
+  const signature = model.content.content.find(node => node.type === 'recordSignature')
+  Object.assign(signature.attrs, { align: 'center', signatureEnabled: true, src: '/sign.png', imageWidth: 155, imageHeight: 56 })
+  signature.content[1].attrs.rightIndent = 0
+  const { xml } = await archive(model, { ...options, fetch: async () => new Response(png) })
+  assert.doesNotMatch(xml, /<w:tbl\b/)
+  const name = paragraphWith(xml, 'นายครูทดสอบ')
+  assert.match(name, /w:left="1594" w:right="1594"/)
+  const image = paragraphWith(xml, 'wp:inline')
+  assert.match(image, /w:lineRule="atLeast"/)
+  assert.match(image, /<w:keepNext\/>/)
+  assert.match(image, /w:left="1594" w:right="1594"/)
+})
+
+test('only the first body paragraph inherits an indent and styled text can expand above the PDF grid', async () => {
+  const model = recordTemplateFixture()
+  const body = model.content.content.find(node => node.type === 'recordBody')
+  const large = paragraph('บรรทัดตัวใหญ่')
+  large.content[0].marks = [{ type: 'textStyle', attrs: { fontSize: '28pt' } }]
+  body.content.push(large, paragraph('กำหนดระยะเอง', { firstIndent: 20 }))
+  const { xml } = await archive(model)
+  assert.match(paragraphWith(xml, 'บรรทัดตัวใหญ่'), /w:firstLine="0"/)
+  assert.match(paragraphWith(xml, 'บรรทัดตัวใหญ่'), /w:lineRule="atLeast"/)
+  assert.match(paragraphWith(xml, 'กำหนดระยะเอง'), /w:firstLine="300"/)
 })
 
 test('Thai distribution uses the native Word thaiDistribute value in paragraphs, headings, cells and record bodies', async () => {
