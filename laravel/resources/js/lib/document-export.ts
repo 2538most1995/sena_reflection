@@ -38,6 +38,14 @@ type Context = {
 }
 type ListContext = { reference: string; level: number; first: boolean }
 
+// Normal inherits the document defaults. docx omits pageBreakBefore for false,
+// so no style should enable it. Explicit PageBreak runs remain independent.
+const wordPagination = { keepNext: false, keepLines: false, pageBreakBefore: false, widowControl: true } as const
+
+function wordParagraph(options: IParagraphOptions = {}): Paragraph {
+  return new Paragraph({ ...options, ...wordPagination })
+}
+
 const mmToTwips = (value: number) => Math.round(value * 1440 / 25.4)
 const mmToEmu = (value: number) => Math.round(value * 36000)
 const numberValue = (value: unknown, fallback = 0) => value !== null && value !== undefined && value !== '' && Number.isFinite(Number(value)) ? Number(value) : fallback
@@ -86,11 +94,10 @@ function contentWidth(context: Context): number {
 }
 
 function recordSpacer(height = 0, borderTop = false): Paragraph {
-  return new Paragraph({
+  return wordParagraph({
     children: [], run: { size: 2, sizeComplexScript: 2 },
     spacing: { before: 0, after: 0, line: Math.max(1, pxToTwips(height)), lineRule: LineRuleType.EXACT },
     border: borderTop ? { top: { color: '000000', style: BorderStyle.SINGLE, size: 4, space: 0 } } : undefined,
-    keepNext: true,
   })
 }
 
@@ -317,7 +324,7 @@ async function objectRun(object: DocumentObject, context: Context, forceInline =
     })
     const blocks = await convertBlocks(flattenTables(childrenOf(object.content || { type: 'doc' })), textboxContext)
     content = blocks.filter((block): block is Paragraph => block instanceof Paragraph)
-    if (!content.length) content = [new Paragraph('')]
+    if (!content.length) content = [wordParagraph()]
   }
   const transparency = Math.round((1 - object.opacity) * 100)
   const padding = numberValue(object.padding, 0) * 72 / 25.4
@@ -396,11 +403,9 @@ async function paragraph(node: JSONContent, context: Context, list?: ListContext
     indent: Object.keys(indent).length ? indent : undefined,
     numbering: list?.first ? { reference: list.reference, level: Math.min(8, list.level) } : undefined,
     border: attrs.recordLine ? { ...defaults.border, bottom: dottedBorder } : defaults.border,
-    widowControl: true,
-    ...(photoExtent > 0 ? { keepLines: true } : {}),
   }
   if (list) list.first = false
-  return new Paragraph(options)
+  return wordParagraph(options)
 }
 
 // Word tab stops are relative to the page's text area, including for indented signatures.
@@ -450,7 +455,7 @@ async function recordInfoRow(node: JSONContent, context: Context): Promise<Parag
   return paragraph(node, {
     ...context, runDefaults: font,
     paragraphDefaults: {
-      ...defaults, tabStops, keepLines: true,
+      ...defaults, tabStops,
       alignment: cells.length === 1 ? paragraphAlignments[String(attrsOf(cells[0]).textAlign)] : AlignmentType.LEFT,
       spacing: { before: 0, after: compact ? 0 : pxToTwips(5), line: pxToTwips(compact ? 24 : 26), lineRule: LineRuleType.EXACT },
     },
@@ -468,7 +473,7 @@ async function recordBlocks(node: JSONContent, context: Context): Promise<Block[
     return [await paragraph({ ...node, type: 'paragraph', attrs: { ...attrs, spaceBefore: undefined } }, {
       ...context,
       runDefaults: { ...recordRun(context, 1), bold: true, boldComplexScript: true },
-      paragraphDefaults: { keepNext: true, keepLines: true, spacing: { before: pxToTwips(Math.max(0, numberValue(attrs.spaceBefore))), after: 0, line: pxToTwips(27), lineRule: LineRuleType.EXACT } },
+      paragraphDefaults: { spacing: { before: pxToTwips(Math.max(0, numberValue(attrs.spaceBefore))), after: 0, line: pxToTwips(27), lineRule: LineRuleType.EXACT } },
     })]
   }
   if (node.type === 'recordBody') {
@@ -478,7 +483,7 @@ async function recordBlocks(node: JSONContent, context: Context): Promise<Block[
       ...context,
       runDefaults: recordRun(context),
       paragraphDefaults: {
-        alignment, keepNext: false, keepLines: false,
+        alignment,
         spacing: { before: 0, after: pxToTwips(Math.max(0, numberValue(attrs.spaceAfter))), line, lineRule: LineRuleType.EXACT },
         indent: { firstLine: pxToTwips(Math.max(0, numberValue(attrs.firstIndent, 42))) },
         border: { bottom: dottedBorder, between: dottedBorder },
@@ -526,7 +531,6 @@ async function recordBlocks(node: JSONContent, context: Context): Promise<Block[
         ...context, availableWidth: width, runDefaults: recordRun(context),
         paragraphDefaults: {
           indent: { left, right: free - left }, alignment: AlignmentType.CENTER,
-          keepLines: true, keepNext: index < parts.length - 1,
           spacing: { before: 0, after: 0, line: pxToTwips(24), lineRule: LineRuleType.EXACT },
         },
       }))
@@ -563,8 +567,8 @@ async function rosterParagraphs(node: JSONContent, context: Context): Promise<Pa
       const runDefaults = index ? font : { ...font, bold: true, boldComplexScript: true }
       runs.push(...await inlineChildren(childrenOf(cell)[0], { ...context, runDefaults }))
     }
-    result.push(new Paragraph({
-      children: runs, tabStops, keepNext: index === 0, keepLines: true,
+    result.push(wordParagraph({
+      children: runs, tabStops,
       spacing: { before: 0, after: 0, line: pxToTwips(44), lineRule: LineRuleType.AT_LEAST },
       border: { bottom: dottedBorder, between: dottedBorder },
     }))
@@ -578,7 +582,7 @@ async function convertBlocks(nodes: JSONContent[], context: Context, list?: List
     if (recordNodeTypes.has(node.type || '')) output.push(...await recordBlocks(node, context))
     else if (['paragraph', 'heading'].includes(node.type || '')) output.push(await paragraph(node, context, list))
     else if (node.type === 'pageBreak') {
-      output.push(new Paragraph({ children: [new TextRun({ children: [new PageBreak()] })], spacing: { before: 0, after: 0 } }))
+      output.push(wordParagraph({ children: [new TextRun({ children: [new PageBreak()] })], spacing: { before: 0, after: 0 } }))
       context.pagination.explicitPage++
       context.pagination.pageHasAnchor = false
     } else if (node.type === 'bulletList' || node.type === 'orderedList') {
@@ -603,7 +607,7 @@ async function convertBlocks(nodes: JSONContent[], context: Context, list?: List
           const alignment = paragraphAlignments[String(attrs.textAlign ?? attrs.align)]
           const cellContext = alignment ? { ...context, paragraphDefaults: { ...context.paragraphDefaults, alignment } } : context
           const content = await convertBlocks(cell.type === 'tableHeader' ? headerCellContent(childrenOf(cell)) : childrenOf(cell), cellContext)
-          if (!content.length || content[content.length - 1] instanceof Table) content.push(new Paragraph(''))
+          if (!content.length || content[content.length - 1] instanceof Table) content.push(wordParagraph())
           cells.push(new TableCell({
             children: content,
             columnSpan: Math.max(1, numberValue(attrs.colspan, 1)), rowSpan: Math.max(1, numberValue(attrs.rowspan, 1)),
@@ -619,16 +623,16 @@ async function convertBlocks(nodes: JSONContent[], context: Context, list?: List
       const total = percentages.reduce((sum, value) => sum + value, 0)
       const columnWidths = total > 0 ? percentages.map(value => Math.round(contentWidth * value / total)) : undefined
       if (rows.length) output.push(new Table({ rows, width: { size: 100, type: WidthType.PERCENTAGE }, columnWidths, layout: columnWidths ? TableLayoutType.FIXED : undefined }))
-    } else if (node.type === 'image') output.push(new Paragraph({ children: await inlineChildren({ type: 'paragraph', content: [node] }, context) }))
-    else if (node.type === 'horizontalRule') output.push(new Paragraph({ border: { bottom: { color: '94A3B8', style: BorderStyle.SINGLE, size: 6 } } }))
+    } else if (node.type === 'image') output.push(wordParagraph({ children: await inlineChildren({ type: 'paragraph', content: [node] }, context) }))
+    else if (node.type === 'horizontalRule') output.push(wordParagraph({ border: { bottom: { color: '94A3B8', style: BorderStyle.SINGLE, size: 6 } } }))
     else if (node.type === 'blockquote') {
       const quoted = await convertBlocks(childrenOf(node), context)
       output.push(...quoted)
       context.warnings.add('รูปแบบกรอบย่อหน้าอ้างอิงใน DOCX อาจต่างจากหน้าเว็บ โดยคงข้อความและรูปแบบตัวอักษรไว้')
-    } else if (node.type === 'codeBlock') output.push(new Paragraph({ children: [new TextRun({ text: textOf(node), font: 'Courier New' })] }))
+    } else if (node.type === 'codeBlock') output.push(wordParagraph({ children: [new TextRun({ text: textOf(node), font: 'Courier New' })] }))
     else {
       context.warnings.add(`รูปแบบ ${node.type || 'ไม่รู้จัก'} ถูกส่งออกโดยคงข้อความภายในไว้`)
-      if (node.type === 'text') output.push(new Paragraph({ children: [new TextRun(runOptions(node))] }))
+      if (node.type === 'text') output.push(wordParagraph({ children: [new TextRun(runOptions(node))] }))
       else output.push(...await convertBlocks(childrenOf(node), context, list))
     }
   }
@@ -660,12 +664,12 @@ export async function buildDocumentDocx(model: WebDocument, options: DocxExportO
   const blocks = await convertBlocks(childrenOf(model.content), context)
   if (!blocks.length) blocks.push(await paragraph({ type: 'paragraph' }, context))
   for (const signatures of context.signaturesByPage.values()) {
-    blocks.push(new Paragraph({ children: await Promise.all(signatures.map(signature => floatingSignature(signature, context))) }))
+    blocks.push(wordParagraph({ children: await Promise.all(signatures.map(signature => floatingSignature(signature, context))) }))
     context.warnings.add('ตำแหน่งลายเซ็นบนหน้าที่แบ่งอัตโนมัติอาจต่างใน DOCX ใช้ PDF เพื่อคงตำแหน่งตามหน้าจัดเอกสาร')
   }
   for (const object of model.objects) {
     if (context.placedObjects.has(object.id)) continue
-    blocks.push(new Paragraph({ children: [await objectRun(object, context, true)] }))
+    blocks.push(wordParagraph({ children: [await objectRun(object, context, true)] }))
     context.warnings.add(object.anchor.kind === 'paragraph'
       ? 'วัตถุที่ไม่พบย่อหน้าอ้างอิงถูกวางท้ายเอกสารแบบในบรรทัดเพื่อรักษาเนื้อหาทั้งหมด'
       : `วัตถุหน้า ${object.anchor.page} ถูกวางท้ายเอกสารแบบในบรรทัด เพราะ DOCX ไม่ทราบจุดแบ่งหน้าอัตโนมัติของเว็บ`)
@@ -686,10 +690,15 @@ export async function buildDocumentDocx(model: WebDocument, options: DocxExportO
     title: model.title, creator: 'Sena Reflection', revision: model.revision,
     background: { color: hexColor(settings.background) || 'FFFFFF' },
     styles: { default: {
-      document: { run: { ...(context.recordTemplate ? recordRun(context) : { font: 'Sarabun', size: 32, sizeComplexScript: 32, color: '172033' }), language: { value: 'th-TH' } }, paragraph: { spacing: { after: 160, line: 360, lineRule: LineRuleType.AUTO } } },
-      heading1: { run: { font: context.recordTemplate ? recordFont : 'Sarabun', size: 60, sizeComplexScript: 60, bold: true, boldComplexScript: true, color: '172033' }, paragraph: { spacing: { before: 280, after: 160 } } },
-      heading2: { run: { font: context.recordTemplate ? recordFont : 'Sarabun', size: 46, sizeComplexScript: 46, bold: true, boldComplexScript: true, color: '172033' }, paragraph: { spacing: { before: 240, after: 160 } } },
-      heading3: { run: { font: context.recordTemplate ? recordFont : 'Sarabun', size: 38, sizeComplexScript: 38, bold: true, boldComplexScript: true, color: '172033' }, paragraph: { spacing: { before: 200, after: 160 } } },
+      document: { run: { ...(context.recordTemplate ? recordRun(context) : { font: 'Sarabun', size: 32, sizeComplexScript: 32, color: '172033' }), language: { value: 'th-TH' } }, paragraph: { ...wordPagination, spacing: { after: 160, line: 360, lineRule: LineRuleType.AUTO } } },
+      heading1: { run: { font: context.recordTemplate ? recordFont : 'Sarabun', size: 60, sizeComplexScript: 60, bold: true, boldComplexScript: true, color: '172033' }, paragraph: { ...wordPagination, spacing: { before: 280, after: 160 } } },
+      heading2: { run: { font: context.recordTemplate ? recordFont : 'Sarabun', size: 46, sizeComplexScript: 46, bold: true, boldComplexScript: true, color: '172033' }, paragraph: { ...wordPagination, spacing: { before: 240, after: 160 } } },
+      heading3: { run: { font: context.recordTemplate ? recordFont : 'Sarabun', size: 38, sizeComplexScript: 38, bold: true, boldComplexScript: true, color: '172033' }, paragraph: { ...wordPagination, spacing: { before: 200, after: 160 } } },
+      heading4: { paragraph: wordPagination },
+      heading5: { paragraph: wordPagination },
+      heading6: { paragraph: wordPagination },
+      title: { paragraph: wordPagination },
+      listParagraph: { paragraph: wordPagination },
     } },
     numbering: { config: context.numbering },
     sections: [{
@@ -699,8 +708,8 @@ export async function buildDocumentDocx(model: WebDocument, options: DocxExportO
         margin: { top: mmToTwips(settings.margins.top), right: mmToTwips(settings.margins.right), bottom: mmToTwips(settings.margins.bottom), left: mmToTwips(settings.margins.left), header: mmToTwips(Math.min(8, settings.margins.top / 2)), footer: mmToTwips(Math.min(8, settings.margins.bottom / 2)) },
         borders: border ? { pageBorderTop: border, pageBorderRight: border, pageBorderBottom: border, pageBorderLeft: border } : undefined,
       } },
-      headers: settings.header ? { default: new Header({ children: [new Paragraph({ children: [new TextRun(settings.header)], alignment: AlignmentType.LEFT })] }) } : undefined,
-      footers: footerRuns.length ? { default: new Footer({ children: [new Paragraph({ children: footerRuns, alignment: AlignmentType.RIGHT })] }) } : undefined,
+      headers: settings.header ? { default: new Header({ children: [wordParagraph({ children: [new TextRun(settings.header)], alignment: AlignmentType.LEFT })] }) } : undefined,
+      footers: footerRuns.length ? { default: new Footer({ children: [wordParagraph({ children: footerRuns, alignment: AlignmentType.RIGHT })] }) } : undefined,
       children: blocks,
     }],
   })

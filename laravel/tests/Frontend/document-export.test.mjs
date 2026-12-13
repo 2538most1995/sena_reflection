@@ -325,6 +325,29 @@ function paragraphWith(xml, text) {
   return found
 }
 
+function assertWordPagination(xml) {
+  assert.match(xml, /<w:widowControl\/>/)
+  assert.match(xml, /<w:keepNext w:val="false"\/>/)
+  assert.match(xml, /<w:keepLines w:val="false"\/>/)
+  assert.doesNotMatch(xml, /<w:pageBreakBefore\b/)
+}
+
+test('Word uses only widow/orphan control for every record paragraph and preserves manual breaks', async () => {
+  const model = recordTemplateFixture()
+  model.content.content.push({ type: 'pageBreak' }, { type: 'heading', attrs: { level: 2 }, content: paragraph('ภาคผนวก').content })
+  const { xml, zip } = await archive(model)
+  const styles = await zip.file('word/styles.xml').async('string')
+  assertWordPagination(styles.match(/<w:pPrDefault>.*?<\/w:pPrDefault>/)?.[0] ?? '')
+  for (const part of [styles, xml]) {
+    assert.doesNotMatch(part, /<w:(?:keepNext|keepLines|pageBreakBefore)\b(?! w:val="false")/)
+    assert.doesNotMatch(part, /<w:widowControl w:val="(?:false|0|off)"/)
+  }
+  const paragraphs = xml.match(/<w:p(?:\s[^>]*)?>[\s\S]*?<\/w:p>/g) ?? []
+  assert.ok(paragraphs.length > 0)
+  for (const p of paragraphs) assertWordPagination(p)
+  assert.equal((xml.match(/<w:br w:type="page"\/>/g) ?? []).length, 1)
+})
+
 test('the complete record template exports native header fields, ruled bodies and all three signature blocks', async () => {
   const model = recordTemplateFixture()
   const { xml, zip, warnings } = await archive(model)
@@ -338,7 +361,7 @@ test('the complete record template exports native header fields, ruled bodies an
   assert.match(title, /w:after="120"/)
   const heading = paragraphWith(xml, '๑. ผลการจัดการเรียนการสอน')
   assert.match(heading, /w:sz w:val="34"/)
-  assert.match(heading, /<w:keepNext\/>/)
+  assertWordPagination(heading)
   assert.match(heading, /w:before="120"/)
   const body = paragraphWith(xml, 'ผู้เรียนสามารถอ่านและเขียนภาษาไทยได้ถูกต้อง')
   assert.match(body, /w:jc w:val="both"/)
@@ -361,12 +384,12 @@ test('the complete record template exports native header fields, ruled bodies an
     const tabs = [...line.matchAll(/w:pos="(\d+)"/g)]
     assert.equal(Number(tabs[1][1]) - Number(tabs[0][1]), 2700, '180 px signing line')
     assert.match(line, /w:leader="dot"/)
-    assert.match(line, /<w:keepNext\/>/)
+    assertWordPagination(line)
   }
   for (const name of ['นายครูทดสอบ ใจดี', 'นางหัวหน้างาน เรียนรู้', 'นายผู้อำนวยการ พัฒนา']) {
     const paragraph = paragraphWith(xml, name)
     assert.match(paragraph, /w:jc w:val="center"/)
-    assert.match(paragraph, /<w:keepNext\/>/)
+    assertWordPagination(paragraph)
     assert.match(paragraph, /w:left="3188" w:right="0"/)
     assert.equal((xml.match(new RegExp(name, 'g')) || []).length, 1, 'signature names must not be duplicated or omitted')
   }
@@ -460,7 +483,7 @@ test('signature image and text share the centred paragraph width without clippin
   assert.match(name, /w:left="1594" w:right="1594"/)
   const image = paragraphWith(xml, 'wp:inline')
   assert.match(image, /w:lineRule="atLeast"/)
-  assert.match(image, /<w:keepNext\/>/)
+  assertWordPagination(image)
   assert.match(image, /w:left="1594" w:right="1594"/)
 })
 
@@ -517,7 +540,7 @@ for (const count of [2, 4]) {
     assert.equal((caption.match(/<wp:anchor /g) || []).length, count)
     assert.equal((caption.match(/<wp:wrapNone\/>/g) || []).length, count)
     assert.doesNotMatch(caption, /<wp:wrapSquare|<wp:wrapTopAndBottom/)
-    assert.match(caption, /<w:keepLines\/>/)
+    assertWordPagination(caption)
     assert.match(caption, count === 2 ? /w:after="3742"/ : /w:after="7143"/)
     assert.ok(caption.indexOf('ภาพประกอบการจัดการเรียนการสอน') < caption.indexOf('<wp:anchor '))
     assert.match(caption, /<wp:positionV relativeFrom="paragraph"><wp:posOffset>576000<\/wp:posOffset>/)

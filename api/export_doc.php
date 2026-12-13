@@ -208,14 +208,19 @@ function docxTabRun()
     return '<w:r><w:tab/></w:r>';
 }
 
+function docxParagraphPagination()
+{
+    return '<w:keepNext w:val="0"/><w:keepLines w:val="0"/><w:pageBreakBefore w:val="0"/><w:widowControl w:val="1"/>';
+}
+
 function docxPageBreak()
 {
-    return '<w:p><w:r><w:br w:type="page"/></w:r></w:p>';
+    return '<w:p><w:pPr>' . docxParagraphPagination() . '</w:pPr><w:r><w:br w:type="page"/></w:r></w:p>';
 }
 
 function docxParagraph($runs, array $options = [])
 {
-    $pPr = [];
+    $pPr = [docxParagraphPagination()];
     if (!empty($options['align'])) {
         $pPr[] = '<w:jc w:val="' . docxXml($options['align']) . '"/>';
     }
@@ -362,6 +367,7 @@ function docxMimeExtension($path)
 function docxRelationshipXml(array $imageRels)
 {
     $rels = '<Relationships xmlns="http://schemas.openxmlformats.org/package/2006/relationships">';
+    $rels .= '<Relationship Id="rIdStyles" Type="http://schemas.openxmlformats.org/officeDocument/2006/relationships/styles" Target="styles.xml"/>';
     foreach ($imageRels as $rel) {
         $rels .= '<Relationship Id="' . docxXml($rel['rid']) . '" Type="http://schemas.openxmlformats.org/officeDocument/2006/relationships/image" Target="media/' . docxXml($rel['name']) . '"/>';
     }
@@ -393,7 +399,7 @@ function docxStylesXml()
 <w:styles xmlns:w="http://schemas.openxmlformats.org/wordprocessingml/2006/main">
   <w:docDefaults>
     <w:rPrDefault><w:rPr><w:rFonts w:ascii="TH Sarabun New" w:hAnsi="TH Sarabun New" w:cs="TH Sarabun New"/><w:sz w:val="32"/><w:szCs w:val="32"/></w:rPr></w:rPrDefault>
-    <w:pPrDefault><w:pPr><w:spacing w:before="0" w:after="0" w:line="312" w:lineRule="exact"/></w:pPr></w:pPrDefault>
+    <w:pPrDefault><w:pPr>' . docxParagraphPagination() . '<w:spacing w:before="0" w:after="0" w:line="312" w:lineRule="exact"/></w:pPr></w:pPrDefault>
   </w:docDefaults>
 </w:styles>';
 }
