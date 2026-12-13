@@ -265,7 +265,7 @@ function docxFieldLine(array $items, array $tabs, $fontPt, $lineTwip)
         $runs[] = docxRun($item['label'] ?? '', ['size' => $fontPt]);
         if (array_key_exists('value', $item)) {
             $runs[] = docxTabRun();
-            $runs[] = docxRun(' ' . (string) $item['value'] . ' ', [
+            $runs[] = docxRun((string) $item['value'], [
                 'size' => $fontPt,
                 'underline' => 'dotted',
             ]);
@@ -295,11 +295,12 @@ function docxDottedTextBlock($text, $minLines, $fontPt, $lineTwip, $firstIndentT
     $xml = '';
     foreach ($lines as $index => $line) {
         $indent = $index === 0 ? 'w:firstLine="' . (int) $firstIndentTwip . '"' : '';
-        $xml .= docxParagraph([docxRun($line, ['size' => $fontPt])], [
+        $xml .= docxParagraph([docxRun($line, ['size' => $fontPt, 'underline' => 'dotted'])], [
+            'align' => 'thaiDistribute',
             'line' => $lineTwip,
             'after' => 0,
             'indent' => $indent,
-            'borderBottom' => true,
+            'borderBottom' => $line === '',
         ]);
     }
     return $xml;
@@ -367,6 +368,7 @@ function docxMimeExtension($path)
 function docxRelationshipXml(array $imageRels)
 {
     $rels = '<Relationships xmlns="http://schemas.openxmlformats.org/package/2006/relationships">';
+    $rels .= '<Relationship Id="rIdHeader" Type="http://schemas.openxmlformats.org/officeDocument/2006/relationships/header" Target="header1.xml"/>';
     $rels .= '<Relationship Id="rIdStyles" Type="http://schemas.openxmlformats.org/officeDocument/2006/relationships/styles" Target="styles.xml"/>';
     foreach ($imageRels as $rel) {
         $rels .= '<Relationship Id="' . docxXml($rel['rid']) . '" Type="http://schemas.openxmlformats.org/officeDocument/2006/relationships/image" Target="media/' . docxXml($rel['name']) . '"/>';
@@ -388,6 +390,7 @@ function docxContentTypesXml(array $imageRels)
         $xml .= '<Default Extension="' . docxXml($ext) . '" ContentType="' . docxXml($mime) . '"/>';
     }
     $xml .= '<Override PartName="/word/document.xml" ContentType="application/vnd.openxmlformats-officedocument.wordprocessingml.document.main+xml"/>';
+    $xml .= '<Override PartName="/word/header1.xml" ContentType="application/vnd.openxmlformats-officedocument.wordprocessingml.header+xml"/>';
     $xml .= '<Override PartName="/word/styles.xml" ContentType="application/vnd.openxmlformats-officedocument.wordprocessingml.styles+xml"/>';
     $xml .= '<Override PartName="/word/settings.xml" ContentType="application/vnd.openxmlformats-officedocument.wordprocessingml.settings+xml"/>';
     return $xml . '</Types>';
@@ -401,6 +404,10 @@ function docxStylesXml()
     <w:rPrDefault><w:rPr><w:rFonts w:ascii="TH Sarabun New" w:hAnsi="TH Sarabun New" w:cs="TH Sarabun New"/><w:sz w:val="32"/><w:szCs w:val="32"/></w:rPr></w:rPrDefault>
     <w:pPrDefault><w:pPr>' . docxParagraphPagination() . '<w:spacing w:before="0" w:after="0" w:line="312" w:lineRule="exact"/></w:pPr></w:pPrDefault>
   </w:docDefaults>
+  <w:style w:type="paragraph" w:styleId="Header">
+    <w:name w:val="header"/>
+    <w:pPr><w:spacing w:before="0" w:after="0" w:line="240" w:lineRule="auto"/></w:pPr>
+  </w:style>
 </w:styles>';
 }
 
@@ -674,9 +681,11 @@ function docxBuildDocument(array $record, array $images, array $attendanceRows, 
         }
     }
 
+    $headerDistance = min(454, (int) floor($marginTop / 2));
     $sectPr = '<w:sectPr>
+      <w:headerReference w:type="default" r:id="rIdHeader"/>
       <w:pgSz w:w="' . DOCX_PAGE_WIDTH_TWIP . '" w:h="' . DOCX_PAGE_HEIGHT_TWIP . '"/>
-      <w:pgMar w:top="' . $marginTop . '" w:right="' . $marginRight . '" w:bottom="' . $marginBottom . '" w:left="' . $marginLeft . '" w:header="720" w:footer="720" w:gutter="0"/>
+      <w:pgMar w:top="' . $marginTop . '" w:right="' . $marginRight . '" w:bottom="' . $marginBottom . '" w:left="' . $marginLeft . '" w:header="' . $headerDistance . '" w:footer="720" w:gutter="0"/>
       <w:cols w:space="720"/>
       <w:docGrid w:linePitch="360"/>
     </w:sectPr>';
@@ -723,6 +732,10 @@ function docxCreatePackage($documentXml, array $imageRels)
     $zip->addFromString('[Content_Types].xml', docxContentTypesXml($imageRels));
     $zip->addFromString('_rels/.rels', docxPackageRelsXml());
     $zip->addFromString('word/document.xml', $documentXml);
+    $zip->addFromString('word/header1.xml',
+        '<w:hdr xmlns:w="http://schemas.openxmlformats.org/wordprocessingml/2006/main">'
+        . '<w:p><w:pPr><w:pStyle w:val="Header"/></w:pPr></w:p>'
+        . '</w:hdr>');
     $zip->addFromString('word/styles.xml', docxStylesXml());
     $zip->addFromString('word/settings.xml', docxSettingsXml());
     $zip->addFromString('word/_rels/document.xml.rels', docxRelationshipXml($imageRels));

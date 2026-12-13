@@ -104,13 +104,14 @@ test('DOCX contains editable Thai runs, marks, headings, links, spacing and defa
 
 test('landscape dimensions, physical margins, header/footer, page numbers and explicit page breaks survive export', async () => {
   const model = fixture()
-  Object.assign(model.pageSettings, { orientation: 'landscape', header: 'ส่วนหัวภาษาไทย', footer: 'ส่วนท้าย', border: '#123abc' })
+  Object.assign(model.pageSettings, { orientation: 'landscape', header: 'ส่วนหัวภาษาไทย', footer: 'ส่วนท้าย', border: '#123abc', background: '#fffaee' })
   model.content.content.push({ type: 'pageBreak' }, paragraph('หน้าถัดไป'))
   const { xml, zip } = await archive(model)
   assert.match(xml, /w:pgSz w:w="16838" w:h="11906" w:orient="landscape"/)
   assert.match(xml, /w:pgMar[^>]*w:top="850"[^>]*w:right="1134"[^>]*w:bottom="850"[^>]*w:left="1134"/)
   assert.match(xml, /w:br w:type="page"/)
   assert.match(xml, /w:color="123ABC"/)
+  assert.match(xml, /<w:background w:color="FFFAEE"/)
   const header = await zip.file('word/header1.xml').async('string')
   const footer = await zip.file('word/footer1.xml').async('string')
   assert.match(header, /ส่วนหัวภาษาไทย/)
@@ -364,16 +365,17 @@ test('the complete record template exports native header fields, ruled bodies an
   assertWordPagination(heading)
   assert.match(heading, /w:before="120"/)
   const body = paragraphWith(xml, 'ผู้เรียนสามารถอ่านและเขียนภาษาไทยได้ถูกต้อง')
-  assert.match(body, /w:jc w:val="both"/)
+  assert.match(body, /w:jc w:val="thaiDistribute"/)
   assert.match(body, /w:firstLine="630"/)
   assert.match(body, /w:line="390" w:lineRule="exact"/)
   assert.match(body, /w:after="0"/)
-  assert.match(body, /w:bottom w:val="dotted"/)
-  assert.match(body, /w:between w:val="dotted"/)
+  assert.match(body, /<w:r>.*<w:u w:val="dotted"\/>/)
+  assert.doesNotMatch(body, /<w:pBdr>/)
+  assert.doesNotMatch(heading, /<w:u\b/)
   assert.doesNotMatch(xml, /<w:(?:tbl|tc|tr|txbxContent)\b/)
   assert.match(await zip.file('word/settings.xml').async('string'), /<w:doNotExpandShiftReturn\/>/)
   const section = xml.slice(xml.indexOf(body), xml.indexOf('๒. สภาพปัญหา'))
-  assert.equal((section.match(/<w:bottom w:val="dotted"/g) || []).length, 3, 'two editable blank paragraphs complete the three writing lines')
+  assert.equal((section.match(/<w:bottom w:val="dotted"/g) || []).length, 2, 'two editable blank paragraphs complete the three writing lines')
   for (const value of ['ภาษาไทยเพื่อการสื่อสาร', 'พท11001', 'กลุ่มตำบลเสนา', 'ประถมศึกษา', '23 ตุลาคม 2569', '1/2569', '3 คน มาเรียน 2 คน']) assert.ok(xml.includes(value))
   const subject = paragraphWith(xml, 'ภาษาไทยเพื่อการสื่อสาร')
   assert.match(subject, /รายวิชา.*<w:tab\/>.*ภาษาไทยเพื่อการสื่อสาร.*รหัสวิชา.*พท11001/)
@@ -395,9 +397,55 @@ test('the complete record template exports native header fields, ruled bodies an
   }
   assert.equal((xml.match(/\(ลงชื่อ\)/g) || []).length, 3)
   assert.match(xml, /w:top w:val="single" w:color="000000" w:sz="4"/)
-  assert.ok(warnings.some(warning => warning.includes('เส้นบรรทัดซ้ำ')))
+  assert.ok(!warnings.some(warning => warning.includes('เส้นบรรทัดซ้ำ')))
   assert.ok(!warnings.some(warning => warning.includes('รูปแบบ record')), 'every canonical template node has a native mapping')
   assert.deepEqual(model, recordTemplateFixture(), 'export must not mutate the canonical document JSON')
+})
+
+test('the Word header is always one single-spaced paragraph, including an empty weekly header', async () => {
+  for (const value of ['', '\r\n\n', 'หัวกระดาษ\r\n\nภาษาไทย\n']) {
+    const model = recordTemplateFixture()
+    model.pageSettings.header = value
+    const { xml, zip } = await archive(model)
+    const header = await zip.file('word/header1.xml').async('string')
+    assert.equal((xml.match(/<w:headerReference\b/g) || []).length, 1)
+    assert.equal((header.match(/<w:p[ >]/g) || []).length, 1)
+    assert.doesNotMatch(header, /<w:br\b|<w:cr\b/)
+    assert.doesNotMatch(xml, /<w:background\b/)
+    assert.match(header, /<w:pStyle w:val="Header"\/>/)
+    const styles = await zip.file('word/styles.xml').async('string')
+    const style = styles.match(/<w:style [^>]*w:styleId="Header"[^>]*>.*?<\/w:style>/)?.[0] ?? ''
+    assert.match(style, /w:after="0" w:before="0" w:line="240" w:lineRule="auto"/)
+    assertWordPagination(style)
+    if (value.trim()) assert.match(header, /หัวกระดาษ ภาษาไทย/)
+    else assert.ok(header.includes('<w:p><w:pPr><w:pStyle w:val="Header"/></w:pPr></w:p>'))
+  }
+})
+
+test('record text uses Thai distribution and dotted runs across formatting, links and line breaks', async () => {
+  const model = recordTemplateFixture()
+  const body = model.content.content.find(node => node.type === 'recordBody')
+  body.content = [
+    { type: 'paragraph', attrs: { textAlign: 'justify' }, content: [
+      { type: 'text', text: 'ข้อความตัวหนา', marks: [{ type: 'bold' }, { type: 'underline' }] },
+      { type: 'hardBreak' },
+      { type: 'text', text: 'ข้อความลิงก์', marks: [{ type: 'link', attrs: { href: 'https://school.test/' } }] },
+    ] },
+    paragraph('บรรทัดถัดไป'),
+  ]
+  model.content.content.push(paragraph('ความเห็นเพิ่มเติม', { recordLine: true }))
+  const { xml } = await archive(model)
+  for (const text of ['ข้อความตัวหนา', 'ข้อความลิงก์', 'บรรทัดถัดไป', 'ความเห็นเพิ่มเติม']) {
+    const p = paragraphWith(xml, text)
+    assert.match(p, /w:jc w:val="thaiDistribute"/)
+    assert.doesNotMatch(p, /<w:pBdr>/)
+    const run = p.match(/<w:r>.*?<\/w:r>/g).find(r => r.includes(text))
+    assert.match(run, /<w:u w:val="dotted"\/>/)
+  }
+  assert.match(paragraphWith(xml, 'ข้อความตัวหนา'), /<w:b\/>.*<w:br\/>.*<w:hyperlink /)
+  const subject = paragraphWith(xml, 'พท11001').match(/<w:r>.*?<\/w:r>/g)
+  assert.match(subject.find(r => r.includes('พท11001')), /<w:u w:val="dotted"\/>/)
+  assert.doesNotMatch(subject.find(r => r.includes('รหัสวิชา')), /<w:u\b/)
 })
 
 test('record paragraph overrides and shifted signature parts keep all text and disclose positioning limits', async () => {

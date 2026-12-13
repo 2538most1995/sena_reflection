@@ -32,6 +32,7 @@ type Context = {
   placedObjects: Set<string>
   pagination: { explicitPage: number; pageHasAnchor: boolean }
   recordTemplate: boolean
+  recordBody?: boolean
   paragraphDefaults?: IParagraphOptions
   runDefaults?: IRunOptions
   availableWidth?: number
@@ -54,6 +55,7 @@ const childrenOf = (node: JSONContent) => node.content || []
 const pxToTwips = (value: number) => Math.round(value * 15)
 const recordNodeTypes = new Set(['recordInfoRow', 'recordInfoCell', 'recordSectionTitle', 'recordBody', 'recordSignature', 'recordGroup'])
 const recordFont = 'TH Sarabun New'
+const dottedUnderline = { type: UnderlineType.DOTTED } as const
 const dottedBorder = { style: BorderStyle.DOTTED, size: 4, color: '000000', space: 0 } as const
 function recordRun(context: Context, extraPt = 0): IRunOptions {
   const size = Math.round((numberValue(context.model.pageSettings.fontSize, 16) + extraPt) * 2)
@@ -254,7 +256,10 @@ async function inlineChildren(node: JSONContent, context: Context): Promise<Para
   for (const child of childrenOf(node)) {
     if (child.type === 'text') {
       if (child.marks?.some(mark => mark.type === 'textStyle' && mark.attrs?.lineHeight)) context.warnings.add('ระยะบรรทัดเฉพาะบางคำอาจต่างใน DOCX เพราะ Word กำหนดระยะบรรทัดเป็นรายย่อหน้า')
-      const run = new TextRun({ ...context.runDefaults, ...runOptions(child) })
+      const options = { ...context.runDefaults, ...runOptions(child) }
+      // Keep the template's dotted underline across rich text and pasted underlined runs.
+      if (context.runDefaults?.underline?.type === UnderlineType.DOTTED) options.underline = dottedUnderline
+      const run = new TextRun(options)
       const link = child.marks?.find(mark => mark.type === 'link')?.attrs?.href
       if (typeof link === 'string' && /^(https?:\/\/|mailto:|tel:)/i.test(link)) output.push(new ExternalHyperlink({ link, children: [run] }))
       else { if (link) context.warnings.add('ลิงก์ที่มีรูปแบบ URL ไม่ปลอดภัยถูกส่งออกเป็นข้อความธรรมดา'); output.push(run) }
@@ -349,7 +354,10 @@ async function paragraph(node: JSONContent, context: Context, list?: ListContext
   const defaults: IParagraphOptions = context.paragraphDefaults || (attrs.recordLine ? {
     spacing: { line: pxToTwips(26), lineRule: LineRuleType.EXACT },
   } : {})
-  const runs = preparedRuns ?? await inlineChildren(node, isTitle ? { ...context, runDefaults: { ...context.runDefaults, ...recordRun(context, 4), bold: true, boldComplexScript: true } } : context)
+  const writingLine = context.recordBody || attrs.recordLine
+  const runDefaults = isTitle ? { ...context.runDefaults, ...recordRun(context, 4), bold: true, boldComplexScript: true }
+    : writingLine ? { ...context.runDefaults, underline: dottedUnderline } : context.runDefaults
+  const runs = preparedRuns ?? await inlineChildren(node, { ...context, runDefaults })
   const attached = [...context.objectsByParagraph.get(String(attrs.id || '')) || []]
   if (!context.pagination.pageHasAnchor) {
     attached.push(...context.objectsByPage.get(context.pagination.explicitPage) || [])
@@ -369,7 +377,9 @@ async function paragraph(node: JSONContent, context: Context, list?: ListContext
     context.placedObjects.add(object.id)
   }
   const heading = node.type === 'heading' ? [HeadingLevel.HEADING_1, HeadingLevel.HEADING_2, HeadingLevel.HEADING_3, HeadingLevel.HEADING_4, HeadingLevel.HEADING_5, HeadingLevel.HEADING_6][Math.max(0, Math.min(5, numberValue(attrs.level, 1) - 1))] : undefined
-  const alignment = paragraphAlignments[String(attrs.textAlign)] || (isTitle || isSignaturePart ? AlignmentType.CENTER : defaults.alignment)
+  const requestedAlignment = paragraphAlignments[String(attrs.textAlign)] || (isTitle || isSignaturePart ? AlignmentType.CENTER : defaults.alignment)
+  const alignment = writingLine && (!requestedAlignment || requestedAlignment === AlignmentType.JUSTIFIED)
+    ? AlignmentType.THAI_DISTRIBUTE : requestedAlignment
   const defaultLine = isTitle ? 264 : defaults.spacing?.line ?? Math.round((heading ? [1.3, 1.35, 1.4][Math.max(0, Math.min(2, numberValue(attrs.level, 1) - 1))] : 1.5) * 240)
   const indent = {
     ...defaults.indent,
@@ -402,7 +412,9 @@ async function paragraph(node: JSONContent, context: Context, list?: ListContext
     },
     indent: Object.keys(indent).length ? indent : undefined,
     numbering: list?.first ? { reference: list.reference, level: Math.min(8, list.level) } : undefined,
-    border: attrs.recordLine ? { ...defaults.border, bottom: dottedBorder } : defaults.border,
+    // Let Word underline each wrapped line. Only empty writing lines need a full-width rule.
+    border: writingLine && !textOf(node).trim() ? { bottom: dottedBorder } : defaults.border,
+    run: writingLine ? { underline: dottedUnderline } : defaults.run,
   }
   if (list) list.first = false
   return wordParagraph(options)
@@ -447,7 +459,7 @@ async function recordInfoRow(node: JSONContent, context: Context): Promise<Parag
         if (attrs.textAlign === 'right') tab(end - 60, TabStopType.RIGHT)
         else tab(start + size / 2, TabStopType.CENTER)
       } else tab(start, TabStopType.LEFT)
-      const runDefaults = dotted ? { ...font, underline: { type: UnderlineType.DOTTED } } : font
+      const runDefaults = dotted ? { ...font, underline: dottedUnderline } : font
       runs.push(...await inlineChildren(cell, { ...context, runDefaults }))
     }
     start = end
@@ -478,18 +490,16 @@ async function recordBlocks(node: JSONContent, context: Context): Promise<Block[
   }
   if (node.type === 'recordBody') {
     const line = pxToTwips(Math.max(1, numberValue(attrs.lineSpacing, 26)))
-    const alignment = paragraphAlignments[String(attrs.align)] || AlignmentType.JUSTIFIED
+    const alignment = paragraphAlignments[String(attrs.align)]
     const bodyContext: Context = {
-      ...context,
+      ...context, recordBody: true,
       runDefaults: recordRun(context),
       paragraphDefaults: {
         alignment,
         spacing: { before: 0, after: pxToTwips(Math.max(0, numberValue(attrs.spaceAfter))), line, lineRule: LineRuleType.EXACT },
         indent: { firstLine: pxToTwips(Math.max(0, numberValue(attrs.firstIndent, 42))) },
-        border: { bottom: dottedBorder, between: dottedBorder },
       },
     }
-    context.warnings.add('Word แสดงเส้นจุดใต้ย่อหน้า ส่วน PDF แสดงเส้นบรรทัดซ้ำทุกบรรทัด')
     const children = childrenOf(node)
     // Only the first paragraph inherits the template's first-line indent.
     const blocks = await convertBlocks(children.map((child, index) =>
@@ -677,8 +687,12 @@ export async function buildDocumentDocx(model: WebDocument, options: DocxExportO
   if (model.objects.some(object => object.wrap !== 'inline')) context.warnings.add('DOCX ใช้วัตถุที่แก้ไขได้และการล้อมข้อความของ Word; การแบ่งหน้าและตำแหน่งวัตถุอาจต่างจากหน้าเว็บ ควรใช้ PDF เมื่อต้องการคงหน้าพิมพ์')
   const settings = model.pageSettings
   const dimensions = pageDimensions(settings)
+  const background = hexColor(settings.background)
   const borderColor = hexColor(settings.border)
   const border = borderColor ? { color: borderColor, size: 8, style: BorderStyle.SINGLE, space: 12 } : undefined
+  // Match Word's built-in Header. Keep spacing on the style, with no empty text runs.
+  const headerText = (settings.header || '').replace(/[\r\n\u2028\u2029]+/g, ' ').trim()
+  const header = new Header({ children: [new Paragraph({ style: 'Header', text: headerText || undefined })] })
   const footerRuns: TextRun[] = []
   if (settings.footer) footerRuns.push(new TextRun(settings.footer))
   if (settings.pageNumbers) {
@@ -688,8 +702,12 @@ export async function buildDocumentDocx(model: WebDocument, options: DocxExportO
   const document = new DocxDocument({
     compatibility: context.recordTemplate ? { doNotExpandShiftReturn: true } : undefined,
     title: model.title, creator: 'Sena Reflection', revision: model.revision,
-    background: { color: hexColor(settings.background) || 'FFFFFF' },
-    styles: { default: {
+    // Use Word's default white paper without adding a page background object.
+    background: background && background !== 'FFFFFF' ? { color: background } : undefined,
+    styles: { paragraphStyles: [{
+      id: 'Header', name: 'header', basedOn: 'Normal',
+      paragraph: { ...wordPagination, spacing: { before: 0, after: 0, line: 240, lineRule: LineRuleType.AUTO } },
+    }], default: {
       document: { run: { ...(context.recordTemplate ? recordRun(context) : { font: 'Sarabun', size: 32, sizeComplexScript: 32, color: '172033' }), language: { value: 'th-TH' } }, paragraph: { ...wordPagination, spacing: { after: 160, line: 360, lineRule: LineRuleType.AUTO } } },
       heading1: { run: { font: context.recordTemplate ? recordFont : 'Sarabun', size: 60, sizeComplexScript: 60, bold: true, boldComplexScript: true, color: '172033' }, paragraph: { ...wordPagination, spacing: { before: 280, after: 160 } } },
       heading2: { run: { font: context.recordTemplate ? recordFont : 'Sarabun', size: 46, sizeComplexScript: 46, bold: true, boldComplexScript: true, color: '172033' }, paragraph: { ...wordPagination, spacing: { before: 240, after: 160 } } },
@@ -708,7 +726,7 @@ export async function buildDocumentDocx(model: WebDocument, options: DocxExportO
         margin: { top: mmToTwips(settings.margins.top), right: mmToTwips(settings.margins.right), bottom: mmToTwips(settings.margins.bottom), left: mmToTwips(settings.margins.left), header: mmToTwips(Math.min(8, settings.margins.top / 2)), footer: mmToTwips(Math.min(8, settings.margins.bottom / 2)) },
         borders: border ? { pageBorderTop: border, pageBorderRight: border, pageBorderBottom: border, pageBorderLeft: border } : undefined,
       } },
-      headers: settings.header ? { default: new Header({ children: [wordParagraph({ children: [new TextRun(settings.header)], alignment: AlignmentType.LEFT })] }) } : undefined,
+      headers: { default: header },
       footers: footerRuns.length ? { default: new Footer({ children: [wordParagraph({ children: footerRuns, alignment: AlignmentType.RIGHT })] }) } : undefined,
       children: blocks,
     }],
