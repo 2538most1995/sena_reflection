@@ -2,6 +2,7 @@
 
 namespace Tests\Feature;
 
+use App\Models\Document;
 use App\Models\ExportJob;
 use App\Models\RecordRevision;
 use App\Models\Tambon;
@@ -18,6 +19,57 @@ use Tests\TestCase;
 class BrowserExportTest extends TestCase
 {
     use RefreshDatabase;
+
+    public function test_weekly_word_uses_the_full_pdf_selection_and_preserves_saved_edits_without_photos(): void
+    {
+        $teacher = $this->teacher();
+        $this->record($teacher, 'later');
+        $this->record($teacher, 'earlier', ['date' => '2026-10-15', 'level' => 'มัธยมศึกษาตอนต้น', 'subject' => 'วิทยาศาสตร์']);
+        $this->record($teacher, 'other-week', ['week' => 9]);
+        $this->record($teacher, 'other-year', ['year' => '2568']);
+        $this->record($teacher, 'other-semester', ['semester' => '2']);
+        $this->record($this->teacher('other', 't2'), 'foreign');
+        $filters = ['year' => '2569', 'semester' => '1', 'week' => 8, 'tambon' => 't1'];
+        $url = route('exports.weekly-word', $filters);
+        $this->getJson($url)->assertUnauthorized();
+        $pdf = $this->page($teacher, ['scope' => 'week', ...$filters])->assertOk()->viewData('page')['props']['records'];
+        $this->assertSame(['earlier', 'later'], array_column($pdf, 'record_id'));
+
+        $response = $this->getJson($url)->assertOk()->assertHeader('Cache-Control', 'no-store, private')
+            ->assertJsonCount(2, 'documents')->assertJsonMissingPath('documents.0.binding_snapshot');
+        foreach ($pdf as $i => $entry) {
+            $doc = Document::where('binding_key', 'record:'.$entry['record_id'])->firstOrFail();
+            $response->assertJsonPath("documents.$i.id", $doc->id);
+            $text = json_encode($response->json("documents.$i.content"), JSON_UNESCAPED_UNICODE);
+            $this->assertStringContainsString($i === 0 ? 'วิทยาศาสตร์' : 'ภาษาไทย', $text);
+            $this->assertStringContainsString('ข้อความฉบับที่ตรวจแล้ว', $text);
+            $this->assertStringContainsString('recordSignature', $text);
+        }
+        $edited = $doc->content_json;
+        $edited['content'][] = ['type' => 'paragraph', 'content' => [['type' => 'text', 'text' => 'แก้ไขในเอกสารแล้ว']]];
+        $doc->update(['content_json' => $edited]);
+        $this->getJson($url)->assertOk()->assertJsonPath('documents.1.content', $edited);
+        $this->assertDatabaseCount('documents', 2);
+    }
+
+    public function test_weekly_word_requires_one_authorized_tambon_and_exact_term(): void
+    {
+        $teacher = $this->teacher();
+        $this->record($teacher);
+        $this->record($this->teacher('other', 't2'), 'foreign');
+        $filters = ['year' => '2569', 'semester' => '1', 'week' => 8];
+        $url = route('exports.weekly-word', [...$filters, 'tambon' => 't2']);
+        $this->actingAs($teacher)->getJson($url)->assertForbidden();
+        $this->assertDatabaseCount('record_revisions', 0);
+        $district = $this->teacher('district');
+        $district->update(['role' => 'district', 'tambon' => null]);
+        $this->actingAs($district)->getJson(route('exports.weekly-word', $filters))->assertUnprocessable();
+        $this->getJson(route('exports.weekly-word', ['tambon' => 't2']))->assertUnprocessable();
+        $this->getJson(route('exports.weekly-word', [...$filters, 'tambon' => 't3']))->assertNotFound();
+        $this->getJson($url)->assertOk()->assertJsonCount(1, 'documents');
+        $this->assertDatabaseHas('documents', ['binding_key' => 'record:foreign']);
+        $this->assertDatabaseCount('documents', 1);
+    }
 
     public function test_browser_export_applies_every_filter_without_crossing_tambon_scope(): void
     {

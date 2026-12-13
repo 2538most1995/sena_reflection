@@ -12,6 +12,7 @@ use App\Services\RecordRevisionService;
 use Carbon\CarbonInterface;
 use Illuminate\Database\Eloquent\Builder;
 use Illuminate\Http\Request;
+use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Schema;
 use Illuminate\Support\Facades\URL;
 use Inertia\Inertia;
@@ -33,8 +34,20 @@ class BrowserExportController extends Controller
         if (! $user->isDistrict()) {
             unset($filters['tambon']);
         }
-        $records = TeachingRecord::query()->visibleTo($user)
-            ->when($filters['tambon'] ?? null, fn (Builder $query, string $value) => $query->where('tambon', $value))
+        $records = $this->recordsQuery($user, $filters)->get(['id']);
+        $expiresAt = now()->addHour();
+        $manifest = $records->map(function (TeachingRecord $record) use ($revisions, $user, $expiresAt): array {
+            return $this->manifestEntry($revisions->capture($record, $user), $user, $expiresAt);
+        })->all();
+
+        return $this->page($request, $filters, $manifest, $expiresAt);
+    }
+
+    /** @param array<string, mixed> $filters */
+    private function recordsQuery(User $user, array $filters): Builder
+    {
+        return TeachingRecord::query()->visibleTo($user)
+            ->when(isset($filters['tambon']), fn (Builder $query) => $query->where('tambon', $filters['tambon']))
             ->when($filters['year'] ?? null, fn (Builder $query, string $value) => $query->where('year', $value))
             ->when($filters['semester'] ?? null, fn (Builder $query, string $value) => $query->where('semester', $value))
             ->when($filters['week'] ?? null, fn (Builder $query, mixed $value) => $query->where('week', $value))
@@ -43,13 +56,38 @@ class BrowserExportController extends Controller
                 $query->where(fn (Builder $inner) => $inner->where('subject', 'like', "%{$search}%")
                     ->orWhere('subject_code', 'like', "{$search}%"));
             })
-            ->orderBy('tambon')->orderBy('date')->orderBy('level')->orderBy('id')->get(['id']);
-        $expiresAt = now()->addHour();
-        $manifest = $records->map(function (TeachingRecord $record) use ($revisions, $user, $expiresAt): array {
-            return $this->manifestEntry($revisions->capture($record, $user), $user, $expiresAt);
-        })->all();
+            ->orderBy('tambon')->orderBy('date')->orderBy('level')->orderBy('id');
+    }
 
-        return $this->page($request, $filters, $manifest, $expiresAt);
+    public function weeklyWord(Request $request, RecordRevisionService $revisions, BoundDocumentService $bound): Response
+    {
+        $filters = $request->validate([
+            'year' => ['required', 'digits:4'],
+            'semester' => ['required', 'in:1,2,3'],
+            'week' => ['required', 'integer', 'between:1,60'],
+            'tambon' => ['required', 'string', 'max:20'],
+        ]);
+        $user = $request->user();
+        abort_unless($user->isDistrict() || (string) $user->tambon === $filters['tambon'], 403);
+
+        // Use the complete PDF selection, even when a week spans dashboard pages.
+        $query = $this->recordsQuery($user, $filters);
+        $ids = $query->pluck('id');
+        abort_if($ids->isEmpty(), 404);
+
+        $documents = [];
+        foreach ($ids as $id) {
+            $documents[] = DB::transaction(function () use ($query, $id, $revisions, $bound, $user): array {
+                $record = (clone $query)->whereKey($id)->lockForUpdate()->firstOrFail();
+                $snapshot = $revisions->capture($record, $user)->snapshot;
+                $document = $snapshot['advanced_document'] ?? $bound->ensureForRecordWithSnapshot($user, $record, $snapshot);
+                abort_unless($document, 409);
+
+                return $document;
+            }, 3);
+        }
+
+        return response()->json(['documents' => $documents])->header('Cache-Control', 'private, no-store');
     }
 
     public function export(Request $request, ExportJob $export): Response

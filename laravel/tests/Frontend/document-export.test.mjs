@@ -11,7 +11,7 @@ registerHooks({
     return nextResolve(specifier, context)
   },
 })
-const { buildDocumentDocx, weeklyPhotoDocx, documentPrintPageGeometry, resolveDocumentAssetUrl } = await import('../../resources/js/lib/document-export.ts')
+const { buildDocumentDocx, weeklyRecordDocx, documentPrintPageGeometry, resolveDocumentAssetUrl } = await import('../../resources/js/lib/document-export.ts')
 const { defaultPageSettings } = await import('../../resources/js/lib/document-model.ts')
 const { removeTablePlusPrintControls, waitForPrintImages } = await import('../../resources/js/lib/document-print.ts')
 
@@ -658,19 +658,45 @@ test('missing pixels, failed pixel validation and stalled loads never enable pri
   await pending
 })
 
-test('the weekly Word album embeds every photo in pairs with editable Thai labels', async () => {
-  const week = { week: 4, semester: '2', year: '2569', tambonName: 'บ้านแพน' }
-  const photos = Array.from({ length: 5 }, (_, i) => ({ url: `/records/a/image-files/${i}`, date: '26 พ.ย. 2569', level: 'ประถมศึกษา' }))
-  const blob = await weeklyPhotoDocx(week, photos, options)
+test('weekly Word includes complete editable records in PDF order with independent headers and photo anchors', async () => {
+  const models = ['ภาษาไทย', 'สุขศึกษา', 'คณิตศาสตร์'].map((subject, index) => {
+    const model = recordTemplateFixture()
+    model.id = 'doc-' + index
+    model.pageSettings.header = subject
+    model.pageSettings.footer = index === 0 ? 'ท้ายฉบับแรก' : ''
+    model.pageSettings.pageNumbers = false
+    model.content = JSON.parse(JSON.stringify(model.content).replace('ภาษาไทยเพื่อการสื่อสาร', subject))
+    if (index !== 1) {
+      model.content.content.push({ type: 'pageBreak' }, paragraph('ภาพประกอบ ' + subject, { id: 'photo-heading' }))
+      model.objects.push(object('image', {
+        id: 'record-image-1', page: 2, src: '/assets/photo.png',
+        anchor: { kind: 'paragraph', id: 'photo-heading', offsetY: 16 },
+      }))
+    }
+    return model
+  })
+  const blob = await weeklyRecordDocx(models, 'รายสัปดาห์', options)
   const zip = await JSZip.loadAsync(await blob.arrayBuffer())
   const xml = await zip.file('word/document.xml').async('string')
-  assert.equal(xml.match(/<w:drawing>/g).length, 5)
+  assert.equal(xml.match(/<w:sectPr>/g).length, 3)
+  assert.equal(xml.match(/<w:type w:val="nextPage"/g).length, 3)
   assert.equal(xml.match(/<w:br w:type="page"/g).length, 2)
-  assert.equal(xml.match(/ภาพกิจกรรมการเรียนรู้ สัปดาห์ที่ 4/g).length, 3)
-  assert.match(xml, /บ้านแพน.*ภาคเรียนที่ 2 ปีการศึกษา 2569/)
-  assert.match(xml, /ภาพที่ 5.*ประถมศึกษา.*26 พ.ย. 2569/)
+  const records = xml.split('บันทึกหลังการจัดการเรียนรู้').slice(1)
+  assert.equal(records.length, 3)
+  for (const [index, section] of records.entries()) {
+    assert.match(section, new RegExp(models[index].pageSettings.header))
+    for (const value of ['3 คน มาเรียน 2 คน', 'ผู้เรียนสามารถอ่าน', 'อ่านคำควบกล้ำ', 'เพิ่มการฝึกอ่าน', 'นายครูทดสอบ', 'นางหัวหน้างาน', 'นายผู้อำนวยการ']) assert.ok(section.includes(value))
+    assert.equal((section.match(/<wp:anchor /g) || []).length, index === 1 ? 0 : 1)
+    assert.match(section, /w:jc w:val="thaiDistribute"/)
+    assert.match(section, /w:u w:val="dotted"/)
+    const header = await zip.file('word/header' + (index + 1) + '.xml').async('string')
+    assert.equal(header.match(/<w:p>/g).length, 1)
+    assert.ok(header.includes(models[index].pageSettings.header))
+  }
   assert.doesNotMatch(xml, /<w:tbl>|<w:keepNext\/>|<w:keepLines\/>/)
   assert.doesNotMatch(await zip.file('word/_rels/document.xml.rels').async('string'), /TargetMode="External"/)
-  await assert.rejects(weeklyPhotoDocx(week, [], options), /ไม่มีรูป/)
-  await assert.rejects(weeklyPhotoDocx(week, [photos[0], { url: 'https://other.example/a.jpg' }], options), /ภาพที่ 2/)
+  assert.doesNotMatch(await zip.file('word/footer2.xml').async('string'), /ท้ายฉบับแรก/)
+  await assert.rejects(weeklyRecordDocx([], 'รายสัปดาห์', options), /ไม่พบบันทึก/)
+  models[2].objects[0].src = 'https://other.example/a.jpg'
+  await assert.rejects(weeklyRecordDocx(models, 'รายสัปดาห์', options), /เฉพาะไฟล์ภาพ/)
 })

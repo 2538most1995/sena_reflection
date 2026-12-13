@@ -15,6 +15,10 @@ export type WeekGroup = {
   totalImages: number
 }
 
+export function weeklyExportQuery({ year, semester, week, tambon }: WeekGroup): string {
+  return new URLSearchParams({ year, semester, week: String(week), tambon }).toString()
+}
+
 export function toRecordArray(input: unknown): RecordRow[] {
   if (!input) return []
   if (Array.isArray(input)) {

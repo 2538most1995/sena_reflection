@@ -1,13 +1,11 @@
-import type { WeeklyPhoto } from '@/types'
-import type { WeekGroup } from './dashboard-records'
 import type { JSONContent } from '@tiptap/core'
 import {
   AlignmentType, BorderStyle, Document as DocxDocument, ExternalHyperlink, Footer, Header,
   HeadingLevel, HorizontalPositionRelativeFrom, ImageRun, LeaderType, LevelFormat, LineRuleType,
-  Packer, PageBreak, PageNumber, Paragraph, ShadingType, Tab, TabStopType, Table, TableCell, TableRow,
+  Packer, PageBreak, PageNumber, Paragraph, SectionType, ShadingType, Tab, TabStopType, Table, TableCell, TableRow,
   TableLayoutType, TextRun, TextWrappingSide, TextWrappingType, UnderlineType, VerticalPositionRelativeFrom, WidthType,
 } from 'docx'
-import type { ICropOptions, IFloating, IImageOptions, ILevelsOptions, IParagraphOptions, IRunOptions, ParagraphChild, TabStopDefinition } from 'docx'
+import type { ICropOptions, IFloating, IImageOptions, ILevelsOptions, IParagraphOptions, IRunOptions, ISectionOptions, ParagraphChild, TabStopDefinition } from 'docx'
 import { ShapeRun } from 'docx/shapes'
 import { MM_TO_PX, pageDimensions } from './document-model'
 import type { DocumentObject, WebDocument } from './document-model'
@@ -59,7 +57,7 @@ const recordNodeTypes = new Set(['recordInfoRow', 'recordInfoCell', 'recordSecti
 const recordFont = 'TH Sarabun New'
 const dottedUnderline = { type: UnderlineType.DOTTED } as const
 const dottedBorder = { style: BorderStyle.DOTTED, size: 4, color: '000000', space: 0 } as const
-function recordRun(context: Context, extraPt = 0): IRunOptions {
+function recordRun(context: Pick<Context, 'model'>, extraPt = 0): IRunOptions {
   const size = Math.round((numberValue(context.model.pageSettings.fontSize, 16) + extraPt) * 2)
   return { font: recordFont, size, sizeComplexScript: size, color: '000000' }
 }
@@ -427,6 +425,29 @@ async function paragraph(node: JSONContent, context: Context, list?: ListContext
 }
 
 // Word tab stops are relative to the page's text area, including for indented signatures.
+let recordMeasure: Promise<CanvasRenderingContext2D | null> | undefined
+
+// A long value can pass the next tab stop. Word then skips that field entirely
+// and pushes the rest of the line to the right. Borrow space from shorter fields.
+async function fitInfoWidths(cells: JSONContent[], widths: number[], fontSize: number): Promise<number[] | null> {
+  if (typeof document === 'undefined' || typeof FontFace === 'undefined') return widths
+  recordMeasure ??= (async () => {
+    const url = new URL('../../../../fonts/THSarabunNew.ttf', import.meta.url)
+    const face = await new FontFace('RecordWordMeasure', `url("${url.href}")`).load()
+    document.fonts.add(face)
+    return document.createElement('canvas').getContext('2d')
+  })().catch(() => null)
+  const canvas = await recordMeasure
+  if (!canvas) return widths
+  canvas.font = `${fontSize}pt RecordWordMeasure`
+  const minimum = cells.map(cell => pxToTwips(canvas.measureText(textOf(cell)).width + 12))
+  const extra = minimum.reduce((sum, min, i) => sum + Math.max(0, min - widths[i]), 0)
+  if (!extra) return widths
+  const spare = widths.reduce((sum, size, i) => sum + Math.max(0, size - minimum[i]), 0)
+  if (spare < extra) return null
+  return widths.map((size, i) => Math.max(size, minimum[i]) - Math.max(0, size - minimum[i]) * extra / spare)
+}
+
 async function recordInfoRow(node: JSONContent, context: Context): Promise<Paragraph | null> {
   const cells = childrenOf(node)
   if (!cells.length) return null
@@ -443,11 +464,14 @@ async function recordInfoRow(node: JSONContent, context: Context): Promise<Parag
     tabStops.push({ position: target, type, leader: dotted ? LeaderType.DOT : undefined })
     runs.push(new TextRun({ ...font, children: [new Tab()] }))
   }
-  const sizes = cells.map(cell => {
+  const preferred = cells.map(cell => {
     const attrs = attrsOf(cell)
     return attrs.unit === 'px' ? pxToTwips(numberValue(attrs.width)) : width * numberValue(attrs.width) / 100
   })
-  const total = sizes.reduce((sum, size) => sum + size, 0)
+  const total = preferred.reduce((sum, size) => sum + size, 0)
+  const fitted = compact || preferred.some(size => !size) || total > width + 1 ? preferred
+    : await fitInfoWidths(cells, preferred, numberValue(font.size, 32) / 2)
+  const sizes = fitted ?? preferred
   const auto = Math.max(0, width - total) / Math.max(1, sizes.filter(size => !size).length)
   // A line without a trailing role is centred together with the signing label.
   let start = compact && !textOf(cells[cells.length - 1]) ? Math.min(auto / 2, pxToTwips(20)) : 0
@@ -460,7 +484,10 @@ async function recordInfoRow(node: JSONContent, context: Context): Promise<Parag
     if (dotted && !childrenOf(cell).length) {
       tab(end, TabStopType.LEFT, true)
     } else if (childrenOf(cell).length) {
-      if (compact && index === 0 && !sizes[index]) tab(end, TabStopType.RIGHT)
+      if (!fitted) {
+        // When even the minimum widths exceed the page, let the editable text wrap.
+        if (index) runs.push(new TextRun({ ...font, text: '  ' }))
+      } else if (compact && index === 0 && !sizes[index]) tab(end, TabStopType.RIGHT)
       else if (dotted && attrs.textAlign !== 'left') {
         if (attrs.textAlign === 'right') tab(end - 60, TabStopType.RIGHT)
         else tab(start + size / 2, TabStopType.CENTER)
@@ -655,9 +682,9 @@ async function convertBlocks(nodes: JSONContent[], context: Context, list?: List
   return output
 }
 
-/** Convert the canonical JSON to editable Word paragraphs/tables/drawings, without HTML or screenshots. */
-export async function buildDocumentDocx(model: WebDocument, options: DocxExportOptions = {}): Promise<{ document: DocxDocument; warnings: string[] }> {
-  const context: Context = { model, options, warnings: new Set(), numbering: [], images: new Map(), objectsByParagraph: new Map(), objectsByPage: new Map(), signaturesByPage: new Map(), placedObjects: new Set(), pagination: { explicitPage: 1, pageHasAnchor: false }, recordTemplate: isRecordTemplate(model.content) }
+// Page numbers, paragraph IDs and floating objects are local to each teaching record.
+async function buildSection(model: WebDocument, options: DocxExportOptions, shared: Pick<Context, 'numbering' | 'warnings'>, weekly: boolean): Promise<ISectionOptions> {
+  const context: Context = { model, options, ...shared, images: new Map(), objectsByParagraph: new Map(), objectsByPage: new Map(), signaturesByPage: new Map(), placedObjects: new Set(), pagination: { explicitPage: 1, pageHasAnchor: false }, recordTemplate: isRecordTemplate(model.content) }
   for (const { index } of signers) {
     const attrs = findSignature(model.content, index)?.attrs
     if (!attrs?.signatureEnabled || !attrs.src || !attrs.imagePlacement) continue
@@ -693,7 +720,6 @@ export async function buildDocumentDocx(model: WebDocument, options: DocxExportO
   if (model.objects.some(object => object.wrap !== 'inline')) context.warnings.add('DOCX ใช้วัตถุที่แก้ไขได้และการล้อมข้อความของ Word; การแบ่งหน้าและตำแหน่งวัตถุอาจต่างจากหน้าเว็บ ควรใช้ PDF เมื่อต้องการคงหน้าพิมพ์')
   const settings = model.pageSettings
   const dimensions = pageDimensions(settings)
-  const background = hexColor(settings.background)
   const borderColor = hexColor(settings.border)
   const border = borderColor ? { color: borderColor, size: 8, style: BorderStyle.SINGLE, space: 12 } : undefined
   // Match Word's built-in Header. Keep spacing on the style, with no empty text runs.
@@ -705,9 +731,32 @@ export async function buildDocumentDocx(model: WebDocument, options: DocxExportO
     if (footerRuns.length) footerRuns.push(new TextRun('  |  '))
     footerRuns.push(new TextRun({ children: ['หน้า ', PageNumber.CURRENT, ' / ', PageNumber.TOTAL_PAGES] }))
   }
+  return {
+    properties: { type: weekly ? SectionType.NEXT_PAGE : undefined, page: {
+      // docx applies landscape itself; provide the physical portrait pair to avoid swapping twice.
+      size: { width: mmToTwips(Math.min(dimensions.width, dimensions.height)), height: mmToTwips(Math.max(dimensions.width, dimensions.height)), orientation: settings.orientation },
+      margin: { top: mmToTwips(settings.margins.top), right: mmToTwips(settings.margins.right), bottom: mmToTwips(settings.margins.bottom), left: mmToTwips(settings.margins.left), header: mmToTwips(Math.min(8, settings.margins.top / 2)), footer: mmToTwips(Math.min(8, settings.margins.bottom / 2)) },
+      borders: border ? { pageBorderTop: border, pageBorderRight: border, pageBorderBottom: border, pageBorderLeft: border } : undefined,
+    } },
+    headers: { default: header },
+    footers: weekly || footerRuns.length ? { default: new Footer({ children: [wordParagraph({ children: footerRuns, alignment: AlignmentType.RIGHT })] }) } : undefined,
+    children: blocks,
+  }
+}
+
+async function buildDocx(models: WebDocument[], options: DocxExportOptions, title?: string) {
+  if (!Array.isArray(models) || !models.length) throw new Error('ไม่พบบันทึกหลังสอนในสัปดาห์นี้')
+  const [model] = models
+  const context = { model, recordTemplate: isRecordTemplate(model.content) }
+  const shared: Pick<Context, 'numbering' | 'warnings'> = { numbering: [], warnings: new Set() }
+  const sections: ISectionOptions[] = []
+  for (const entry of models) {
+    sections.push(await buildSection(entry, options, shared, models.length > 1))
+  }
+  const background = hexColor(model.pageSettings.background)
   const document = new DocxDocument({
     compatibility: context.recordTemplate ? { doNotExpandShiftReturn: true } : undefined,
-    title: model.title, creator: 'Sena Reflection', revision: model.revision,
+    title: title ?? model.title, creator: 'Sena Reflection', revision: model.revision,
     // Use Word's default white paper without adding a page background object.
     background: background && background !== 'FFFFFF' ? { color: background } : undefined,
     styles: { paragraphStyles: [{
@@ -724,20 +773,20 @@ export async function buildDocumentDocx(model: WebDocument, options: DocxExportO
       title: { paragraph: wordPagination },
       listParagraph: { paragraph: wordPagination },
     } },
-    numbering: { config: context.numbering },
-    sections: [{
-      properties: { page: {
-        // docx applies landscape itself; provide the physical portrait pair to avoid swapping twice.
-        size: { width: mmToTwips(Math.min(dimensions.width, dimensions.height)), height: mmToTwips(Math.max(dimensions.width, dimensions.height)), orientation: settings.orientation },
-        margin: { top: mmToTwips(settings.margins.top), right: mmToTwips(settings.margins.right), bottom: mmToTwips(settings.margins.bottom), left: mmToTwips(settings.margins.left), header: mmToTwips(Math.min(8, settings.margins.top / 2)), footer: mmToTwips(Math.min(8, settings.margins.bottom / 2)) },
-        borders: border ? { pageBorderTop: border, pageBorderRight: border, pageBorderBottom: border, pageBorderLeft: border } : undefined,
-      } },
-      headers: { default: header },
-      footers: footerRuns.length ? { default: new Footer({ children: [wordParagraph({ children: footerRuns, alignment: AlignmentType.RIGHT })] }) } : undefined,
-      children: blocks,
-    }],
+    numbering: { config: shared.numbering },
+    sections,
   })
-  return { document, warnings: [...context.warnings] }
+  return { document, warnings: [...shared.warnings] }
+}
+
+/** Convert the canonical JSON to editable Word paragraphs/tables/drawings, without HTML or screenshots. */
+export async function buildDocumentDocx(model: WebDocument, options: DocxExportOptions = {}) {
+  return buildDocx([model], options)
+}
+
+export async function weeklyRecordDocx(models: WebDocument[], title: string, options: DocxExportOptions = {}): Promise<Blob> {
+  const { document } = await buildDocx(models, options, title)
+  return Packer.toBlob(document)
 }
 
 export async function exportDocx(model: WebDocument): Promise<{ blob: Blob; warnings: string[] }> {
@@ -746,60 +795,3 @@ export async function exportDocx(model: WebDocument): Promise<{ blob: Blob; warn
 }
 
 export { documentPrintPageGeometry, openDocumentPrint } from './document-print'
-
-/** A weekly album is independent of the editable teaching records and their revisions. */
-export async function weeklyPhotoDocx(
-  group: Pick<WeekGroup, 'week' | 'year' | 'semester' | 'tambonName'>,
-  photos: WeeklyPhoto[],
-  options: DocxExportOptions = {},
-): Promise<Blob> {
-  if (!photos.length) throw new Error('สัปดาห์นี้ไม่มีรูปกิจกรรม')
-  const title = `ภาพกิจกรรมการเรียนรู้ สัปดาห์ที่ ${group.week}`
-  const subtitle = `${group.tambonName}  ·  ภาคเรียนที่ ${group.semester} ปีการศึกษา ${group.year}`
-  const context = { options, images: new Map<string, Promise<LoadedImage>>() }
-  const paragraphs: Paragraph[] = []
-  const center = AlignmentType.CENTER
-  const text = (value: string, size: number, bold = false) =>
-    new TextRun({ text: value, font: recordFont, size, sizeComplexScript: size, bold, boldComplexScript: bold })
-  // Limit simultaneous downloads, especially for teachers using a phone.
-  for (let start = 0; start < photos.length; start += 2) {
-    paragraphs.push(
-      wordParagraph({ alignment: center, children: [...(start ? [new PageBreak()] : []), text(title, 40, true)] }),
-      wordParagraph({ alignment: center, spacing: { after: 180 }, children: [text(subtitle, 32)] }),
-    )
-    const pair = await Promise.all(photos.slice(start, start + 2).map(async (photo, offset) => {
-      const n = start + offset + 1
-      const caption = [`ภาพที่ ${n}`, photo.level, photo.date].filter(Boolean).join('  ·  ')
-      const image = await loadImage(photo.url, context).catch(() => {
-        throw new Error(`โหลดภาพที่ ${n} ไม่สำเร็จ กรุณาตรวจสอบรูปแล้วลองใหม่อีกครั้ง`)
-      })
-      if (!image.width || !image.height) throw new Error(`ไม่สามารถอ่านขนาดภาพที่ ${n} ได้`)
-      const scale = Math.min(165 * MM_TO_PX / image.width, 94 * MM_TO_PX / image.height)
-      const drawing = new ImageRun({
-        type: image.type, data: image.data,
-        transformation: { width: Math.max(1, Math.round(image.width * scale)), height: Math.max(1, Math.round(image.height * scale)) },
-        altText: { name: caption, title: caption, description: caption },
-      })
-      return [
-        wordParagraph({ alignment: center, children: [drawing] }),
-        wordParagraph({ alignment: center, spacing: { before: 60, after: 200 }, children: [text(caption, 30)] }),
-      ]
-    }))
-    paragraphs.push(...pair.flat())
-  }
-  const margin = mmToTwips(18)
-  return Packer.toBlob(new DocxDocument({
-    title, creator: 'Sena Reflection',
-    styles: { default: { document: {
-      run: { font: recordFont, size: 30, sizeComplexScript: 30, language: { value: 'th-TH' } },
-      paragraph: { ...wordPagination, spacing: { before: 0, after: 0, line: 240, lineRule: LineRuleType.AUTO } },
-    } } },
-    sections: [{
-      properties: { page: {
-        size: { width: mmToTwips(210), height: mmToTwips(297) },
-        margin: { top: margin, right: margin, bottom: margin, left: margin },
-      } },
-      children: paragraphs,
-    }],
-  }))
-}

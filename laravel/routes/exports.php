@@ -7,6 +7,7 @@ use Illuminate\Support\Facades\Route;
 Route::middleware('auth')->group(function (): void {
     Route::get('/exports', [ExportJobController::class, 'index'])->name('exports.index');
     Route::post('/exports', [ExportJobController::class, 'store'])->middleware('throttle:export-requests')->name('exports.store');
+    Route::get('/exports/weekly-word', [BrowserExportController::class, 'weeklyWord'])->middleware('throttle:document-previews')->name('exports.weekly-word');
     Route::get('/exports/browser-print', [BrowserExportController::class, 'index'])->middleware('throttle:document-previews')->name('exports.browser-print');
     Route::get('/exports/revisions/{revision}/browser-print', [BrowserExportController::class, 'revision'])->middleware('signed')->name('exports.browser-print.revision');
     Route::get('/exports/{export}/browser-print', [BrowserExportController::class, 'export'])->middleware('throttle:document-previews')->name('exports.browser-print.existing');

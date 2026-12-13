@@ -3,8 +3,8 @@ import { CaretLeft, CaretRight, FileDoc, ImageSquare, SpinnerGap, X } from '@pho
 import { useState } from 'react'
 import { Button } from '@/components/ui/button'
 import { actionAlert } from '@/lib/action-alert'
-import { appUrl } from '@/lib/app-url'
-import type { WeekGroup } from '@/lib/dashboard-records'
+import { appFetch, appUrl } from '@/lib/app-url'
+import { weeklyExportQuery, type WeekGroup } from '@/lib/dashboard-records'
 import { cn, thaiDate } from '@/lib/utils'
 
 function Thumbnail({ url }: { url: string }) {
@@ -87,19 +87,26 @@ export function WeeklyPhotos({ group }: { group: WeekGroup }) {
   )
 }
 
-export function WeeklyPhotoWord({ group }: { group: WeekGroup }) {
+export function WeeklyRecordWord({ group }: { group: WeekGroup }) {
   const [busy, setBusy] = useState(false)
-  const label = `ดาวน์โหลด Word รวมรูปกิจกรรมสัปดาห์ที่ ${group.week} · ${group.tambonName}`
+  const label = `ดาวน์โหลด Word บันทึกหลังสอนทุกระดับชั้น สัปดาห์ที่ ${group.week} · ${group.tambonName}`
   async function download() {
-    if (busy || !group.photos.length) return
+    if (busy) return
     setBusy(true)
     try {
-      const { weeklyPhotoDocx } = await import('@/lib/document-export')
-      const blob = await weeklyPhotoDocx(group, group.photos.map(photo => ({ ...photo, url: appUrl(photo.url), date: photo.date && thaiDate(photo.date) })))
+      const [response, { weeklyRecordDocx }] = await Promise.all([
+        appFetch(`/exports/weekly-word?${weeklyExportQuery(group)}`, { headers: { Accept: 'application/json' }, credentials: 'same-origin' }),
+        import('@/lib/document-export'),
+      ])
+      if (response.status === 401 || response.status === 403) throw new Error('กรุณาเข้าสู่ระบบใหม่หรือตรวจสอบสิทธิ์เข้าถึงบันทึก')
+      if (response.status === 404) throw new Error('ไม่พบบันทึกของสัปดาห์นี้ กรุณาโหลดรายการใหม่')
+      if (!response.ok || !response.headers.get('content-type')?.includes('application/json')) throw new Error('เตรียมบันทึกหลังสอนไม่สำเร็จ กรุณาลองใหม่อีกครั้ง')
+      const { documents } = await response.json()
+      const blob = await weeklyRecordDocx(documents, `บันทึกหลังสอน สัปดาห์ที่ ${group.week} · ${group.tambonName} · ${group.semester}/${group.year}`)
       const url = URL.createObjectURL(blob)
       const link = document.createElement('a')
       link.href = url
-      link.download = `ภาพกิจกรรม-${group.tambonName}-สัปดาห์ที่-${group.week}-ภาค-${group.semester}-${group.year}.docx`.replace(/[\\/:*?"<>|]/g, '_')
+      link.download = `บันทึกหลังสอน-${group.tambonName}-สัปดาห์ที่-${group.week}-ภาค-${group.semester}-${group.year}.docx`.replace(/[\\/:*?"<>|]/g, '_')
       link.click()
       setTimeout(() => URL.revokeObjectURL(url), 10000)
     } catch (error) {
@@ -108,8 +115,8 @@ export function WeeklyPhotoWord({ group }: { group: WeekGroup }) {
       setBusy(false)
     }
   }
-  return <Button type="button" variant="outline" size="xs" aria-label={label} title={group.photos.length ? label : 'สัปดาห์นี้ไม่มีรูปกิจกรรม'}
-    disabled={busy || !group.photos.length} aria-busy={busy} onClick={event => { event.stopPropagation(); void download() }}>
-    {busy ? <SpinnerGap size={14} className="animate-spin" /> : <FileDoc size={14} weight="duotone" className="text-blue-600" />} Word
+  return <Button type="button" variant="outline" size="xs" aria-label={label} title={busy ? 'กำลังเตรียมบันทึกหลังสอน' : label}
+    disabled={busy} aria-busy={busy} onClick={event => { event.stopPropagation(); void download() }}>
+    {busy ? <SpinnerGap size={14} className="animate-spin" /> : <FileDoc size={14} weight="duotone" className="text-blue-600" />} {busy ? 'กำลังสร้าง…' : 'Word'}
   </Button>
 }

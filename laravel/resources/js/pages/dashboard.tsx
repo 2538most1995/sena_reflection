@@ -27,7 +27,7 @@ import { FormEvent, Fragment, useEffect, useMemo, useState } from 'react'
 import { AppShell } from '@/components/app-shell'
 import { DeleteDraftButton } from '@/components/delete-draft-button'
 import { AcademicTermNotice, type ActiveAcademicTerm } from '@/components/academic-term-notice'
-import { WeeklyPhotos, WeeklyPhotoWord } from '@/components/dashboard/weekly-photos'
+import { WeeklyPhotos, WeeklyRecordWord } from '@/components/dashboard/weekly-photos'
 import { DashboardCharts, type DashboardChartDraft } from '@/components/dashboard/dashboard-charts'
 import { FlashMessages } from '@/components/flash-messages'
 import { ExportPanel } from '@/components/export-panel'
@@ -39,7 +39,7 @@ import { IconBadge, type IconBadgeProps } from '@/components/ui/icon-badge'
 import { Input } from '@/components/ui/input'
 import { NativeSelect } from '@/components/ui/native-select'
 import { cn, number, thaiDate } from '@/lib/utils'
-import { groupRecordsByWeek, toRecordArray, type WeekGroup } from '@/lib/dashboard-records'
+import { groupRecordsByWeek, toRecordArray, weeklyExportQuery, type WeekGroup } from '@/lib/dashboard-records'
 import type { Paginated, RecordRow, SharedProps, Tambon } from '@/types'
 import type { LevelCode, TeachingDraftPayload } from '@/components/teaching-workspace/types'
 import { selectedTeachingLevels } from '@/components/teaching-workspace/types'
@@ -569,7 +569,7 @@ function RecordsList({ records }: { records?: Paginated<RecordRow> | null }) {
                           title={`พิมพ์ PDF สัปดาห์ที่ ${group.week}`}
                         >
                           <Link
-                            href={appUrl(`/exports/browser-print?scope=week&year=${group.year}&semester=${group.semester}&week=${group.week}${group.records[0]?.tambon ? `&tambon=${group.records[0].tambon}` : ''}`)}
+                            href={appUrl(`/exports/browser-print?scope=week&${weeklyExportQuery(group)}`)}
                             rel="noopener"
                           >
                             <FilePdf size={14} weight="duotone" className="text-indigo-600 dark:text-indigo-400" />
@@ -577,7 +577,7 @@ function RecordsList({ records }: { records?: Paginated<RecordRow> | null }) {
                             <span className="2xl:hidden">PDF</span>
                           </Link>
                         </Button>
-                        <WeeklyPhotoWord group={group} />
+                        <WeeklyRecordWord group={group} />
                         <Button
                           type="button"
                           variant={isExpanded ? 'secondary' : 'outline'}
@@ -791,14 +791,14 @@ function RecordsList({ records }: { records?: Paginated<RecordRow> | null }) {
                 <div className="ml-auto flex items-center gap-1">
                   <Button asChild variant="outline" size="xs" onClick={(e) => e.stopPropagation()} title={`พิมพ์ PDF สัปดาห์ที่ ${group.week}`}>
                     <Link
-                      href={appUrl(`/exports/browser-print?scope=week&year=${group.year}&semester=${group.semester}&week=${group.week}${group.records[0]?.tambon ? `&tambon=${group.records[0].tambon}` : ''}`)}
+                      href={appUrl(`/exports/browser-print?scope=week&${weeklyExportQuery(group)}`)}
                       rel="noopener"
                     >
                       <FilePdf size={13} weight="duotone" className="text-indigo-600 dark:text-indigo-400" />
                       PDF
                     </Link>
                   </Button>
-                  <WeeklyPhotoWord group={group} />
+                  <WeeklyRecordWord group={group} />
                 </div>
               </div>
 
