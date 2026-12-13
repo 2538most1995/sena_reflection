@@ -1,3 +1,5 @@
+import type { WeeklyPhoto } from '@/types'
+import type { WeekGroup } from './dashboard-records'
 import type { JSONContent } from '@tiptap/core'
 import {
   AlignmentType, BorderStyle, Document as DocxDocument, ExternalHyperlink, Footer, Header,
@@ -13,7 +15,7 @@ import { canvasPageDimensions } from './document-layout'
 import { findSignature, signers, type SignatureImagePlacement } from './document-signatures'
 
 type Block = Paragraph | Table
-type LoadedImage = { data: Uint8Array; type: 'png' | 'jpg'; width?: number; height?: number }
+type LoadedImage = { data: Uint8Array; type: 'png' | 'jpg' | 'gif'; width?: number; height?: number }
 export type DocxExportOptions = {
   /** Injectable transport for tests; production permits only authenticated same-origin assets. */
   fetch?: typeof fetch
@@ -184,7 +186,7 @@ function imageDimensions(data: Uint8Array, type: 'png' | 'jpg'): { width?: numbe
   return {}
 }
 
-async function loadImage(source: string, context: Context): Promise<LoadedImage> {
+async function loadImage(source: string, context: Pick<Context, 'options' | 'images'>): Promise<LoadedImage> {
   const base = context.options.baseUrl || (typeof window !== 'undefined' ? window.location.href : '')
   if (!base) throw new Error('ไม่พบ URL ของระบบสำหรับโหลดภาพ')
   const url = resolveDocumentAssetUrl(source, base)
@@ -203,11 +205,15 @@ async function loadImage(source: string, context: Context): Promise<LoadedImage>
       const webp = new TextDecoder().decode(data.slice(0, 4)) === 'RIFF' && new TextDecoder().decode(data.slice(8, 12)) === 'WEBP'
       if (png) return { data, type: 'png' as const, ...imageDimensions(data, 'png') }
       if (jpg) return { data, type: 'jpg' as const, ...imageDimensions(data, 'jpg') }
+      if (data.length >= 10 && new TextDecoder().decode(data.slice(0, 6)).match(/^GIF8[79]a$/)) {
+        const view = new DataView(data.buffer)
+        return { data, type: 'gif' as const, width: view.getUint16(6, true), height: view.getUint16(8, true) }
+      }
       if (webp) {
         const converted = await (context.options.convertWebp || webpToPng)(blob)
         return { data: converted, type: 'png' as const, ...imageDimensions(converted, 'png') }
       }
-      throw new Error('ชนิดภาพไม่รองรับ DOCX (รองรับ JPG, PNG และ WebP)')
+      throw new Error('ชนิดภาพไม่รองรับ DOCX (รองรับ JPG, PNG, GIF และ WebP)')
     })()
     context.images.set(url, pending)
   }
@@ -740,3 +746,60 @@ export async function exportDocx(model: WebDocument): Promise<{ blob: Blob; warn
 }
 
 export { documentPrintPageGeometry, openDocumentPrint } from './document-print'
+
+/** A weekly album is independent of the editable teaching records and their revisions. */
+export async function weeklyPhotoDocx(
+  group: Pick<WeekGroup, 'week' | 'year' | 'semester' | 'tambonName'>,
+  photos: WeeklyPhoto[],
+  options: DocxExportOptions = {},
+): Promise<Blob> {
+  if (!photos.length) throw new Error('สัปดาห์นี้ไม่มีรูปกิจกรรม')
+  const title = `ภาพกิจกรรมการเรียนรู้ สัปดาห์ที่ ${group.week}`
+  const subtitle = `${group.tambonName}  ·  ภาคเรียนที่ ${group.semester} ปีการศึกษา ${group.year}`
+  const context = { options, images: new Map<string, Promise<LoadedImage>>() }
+  const paragraphs: Paragraph[] = []
+  const center = AlignmentType.CENTER
+  const text = (value: string, size: number, bold = false) =>
+    new TextRun({ text: value, font: recordFont, size, sizeComplexScript: size, bold, boldComplexScript: bold })
+  // Limit simultaneous downloads, especially for teachers using a phone.
+  for (let start = 0; start < photos.length; start += 2) {
+    paragraphs.push(
+      wordParagraph({ alignment: center, children: [...(start ? [new PageBreak()] : []), text(title, 40, true)] }),
+      wordParagraph({ alignment: center, spacing: { after: 180 }, children: [text(subtitle, 32)] }),
+    )
+    const pair = await Promise.all(photos.slice(start, start + 2).map(async (photo, offset) => {
+      const n = start + offset + 1
+      const caption = [`ภาพที่ ${n}`, photo.level, photo.date].filter(Boolean).join('  ·  ')
+      const image = await loadImage(photo.url, context).catch(() => {
+        throw new Error(`โหลดภาพที่ ${n} ไม่สำเร็จ กรุณาตรวจสอบรูปแล้วลองใหม่อีกครั้ง`)
+      })
+      if (!image.width || !image.height) throw new Error(`ไม่สามารถอ่านขนาดภาพที่ ${n} ได้`)
+      const scale = Math.min(165 * MM_TO_PX / image.width, 94 * MM_TO_PX / image.height)
+      const drawing = new ImageRun({
+        type: image.type, data: image.data,
+        transformation: { width: Math.max(1, Math.round(image.width * scale)), height: Math.max(1, Math.round(image.height * scale)) },
+        altText: { name: caption, title: caption, description: caption },
+      })
+      return [
+        wordParagraph({ alignment: center, children: [drawing] }),
+        wordParagraph({ alignment: center, spacing: { before: 60, after: 200 }, children: [text(caption, 30)] }),
+      ]
+    }))
+    paragraphs.push(...pair.flat())
+  }
+  const margin = mmToTwips(18)
+  return Packer.toBlob(new DocxDocument({
+    title, creator: 'Sena Reflection',
+    styles: { default: { document: {
+      run: { font: recordFont, size: 30, sizeComplexScript: 30, language: { value: 'th-TH' } },
+      paragraph: { ...wordPagination, spacing: { before: 0, after: 0, line: 240, lineRule: LineRuleType.AUTO } },
+    } } },
+    sections: [{
+      properties: { page: {
+        size: { width: mmToTwips(210), height: mmToTwips(297) },
+        margin: { top: margin, right: margin, bottom: margin, left: margin },
+      } },
+      children: paragraphs,
+    }],
+  }))
+}

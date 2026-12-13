@@ -7,6 +7,7 @@ use App\Models\TeachingRecord;
 use App\Services\ActiveAcademicTermService;
 use App\Services\DashboardStatistics;
 use App\Services\DraftService;
+use App\Services\RecordImageAssets;
 use Illuminate\Database\Eloquent\Builder;
 use Illuminate\Http\Request;
 use Inertia\Inertia;
@@ -14,7 +15,7 @@ use Inertia\Response;
 
 class DashboardController extends Controller
 {
-    public function __invoke(Request $request, ActiveAcademicTermService $activeTerms, DraftService $draftService, DashboardStatistics $statistics): Response
+    public function __invoke(Request $request, ActiveAcademicTermService $activeTerms, DraftService $draftService, DashboardStatistics $statistics, RecordImageAssets $assets): Response
     {
         $filters = $request->validate([
             'year' => ['nullable', 'string', 'max:10'],
@@ -42,18 +43,26 @@ class DashboardController extends Controller
 
         $records = (clone $base)
             ->select(['id', 'weekly_submission_id', 'tambon', 'week', 'date', 'level', 'semester', 'year', 'subject', 'subject_code', 'class_group_code', 'class_name', 'total', 'present', 'created_by', 'created_at'])
-            ->with(['tambonRelation:id,name'])
+            ->addSelect(['tambon_name' => Tambon::select('name')->whereColumn('tambons.id', 'records.tambon')])
             ->withCount('images')
             ->orderByDesc('date')
             ->orderByDesc('created_at')
             ->paginate(30, total: $stats['summary']['record_count'])
-            ->appends(array_filter($filters, static fn ($value): bool => $value !== null && $value !== ''))
-            ->through(function (TeachingRecord $record): array {
-                $payload = $record->toArray();
-                $payload['date'] = $record->date?->format('Y-m-d');
+            ->appends(array_filter($filters, static fn ($value): bool => $value !== null && $value !== ''));
 
-                return $payload;
-            });
+        $photos = $assets->weeklyReferences($base, $records);
+        $records->through(function (TeachingRecord $record) use ($photos): array {
+            $payload = $record->toArray();
+            $payload['date'] = $record->date?->format('Y-m-d');
+            $payload['tambon_relation'] = ['id' => $record->tambon, 'name' => $record->tambon_name];
+            unset($payload['tambon_name']);
+            if (isset($photos[$record->id])) {
+                $payload['weekly_photos'] = array_values($photos[$record->id]);
+            }
+
+            return $payload;
+        });
+
         $records->setCollection($records->getCollection()->values());
 
         // This list is intentionally not cached. It is small, while the legacy

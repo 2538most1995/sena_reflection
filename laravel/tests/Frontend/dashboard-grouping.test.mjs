@@ -100,3 +100,18 @@ test('groupRecordsByWeek groups records by week and tambon without throwing on a
   assert.equal(week1Group.records[1].level, 'มัธยมศึกษาตอนต้น')
   assert.equal(week1Group.records[2].level, 'มัธยมศึกษาตอนปลาย')
 })
+
+test('a weekly gallery uses the complete album once and stays separate by tambon and term', () => {
+  const base = { year: '2569', semester: '1', week: 3, tambon: 't1', images_count: 2 }
+  const photos = [{ url: '/photo-a' }, { url: '/photo-b' }, { url: '/photo-c' }]
+  const [week, other, next] = groupRecordsByWeek([
+    { ...base, id: 'a', weekly_photos: photos },
+    { ...base, id: 'b' },
+    { ...base, id: 'c', tambon: 't2', images_count: 0 },
+    { ...base, id: 'd', semester: '2', images_count: 0 },
+  ])
+  assert.equal(week.totalImages, 3)
+  assert.deepEqual(week.photos, photos)
+  assert.deepEqual(other.photos, [])
+  assert.deepEqual(next.photos, [])
+})

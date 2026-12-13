@@ -286,6 +286,9 @@ class RecordImageDeliveryTest extends TestCase
         $this->assertStringStartsWith('data:image/jpeg;base64,', $encoded);
         $resized = getimagesizefromstring(base64_decode(explode(',', $encoded, 2)[1]));
         $this->assertSame([640, 320], [$resized[0], $resized[1]]);
+        $preview = $this->get($response->inertiaProps('record.images.0.view_url').'?thumbnail=1');
+        $preview->assertOk()->assertHeader('Content-Type', 'image/jpeg')->assertHeader('Cache-Control', 'max-age=300, private');
+        $this->assertSame([112, 56], array_slice(getimagesizefromstring($preview->getContent()), 0, 2));
         $this->assertSame($bytes, File::get($this->fixtureRoot.'/uploads/large.png'));
     }
 
@@ -303,6 +306,41 @@ class RecordImageDeliveryTest extends TestCase
         $this->assertNull($response->inertiaProps('record.images.0.preview_src'));
         $other = User::create(['id' => 'preview-other', 'username' => 'preview-other', 'name' => 'ครูอื่น', 'password' => 'not-used', 'role' => 'tambon', 'tambon' => 'image-t2']);
         $this->actingAs($other)->get(route('records.show', $this->record))->assertForbidden()->assertDontSee('data:image');
+    }
+
+    public function test_weekly_photos_span_pages_without_duplicates_or_other_scopes(): void
+    {
+        $this->withoutVite();
+        File::put($this->fixtureRoot.'/uploads/shared.png', $this->png());
+        RecordImage::create(['record_id' => $this->record->id, 'file_path' => 'uploads/shared.png']);
+        foreach (range(1, 30) as $i) {
+            $copy = $this->record->replicate();
+            $copy->id = 'week-record-'.$i;
+            $copy->date = '2026-10-22';
+            $copy->save();
+            RecordImage::create(['record_id' => $copy->id, 'file_path' => '/legacy/uploads/shared.png']);
+        }
+        RecordImage::create(['record_id' => $this->record->id, 'file_path' => 'uploads/second.png']);
+        foreach ([['tambon' => 'image-t2'], ['week' => 2], ['semester' => '2'], ['year' => '2568'], ['subject' => 'math']] as $index => $override) {
+            $copy = $this->record->replicate();
+            $copy->id = 'excluded-'.$index;
+            $copy->fill($override)->save();
+            RecordImage::create(['record_id' => $copy->id, 'file_path' => 'uploads/excluded-'.$index.'.png']);
+        }
+        $url = route('dashboard', ['year' => '2569', 'semester' => '1', 'week' => 1, 'search' => 'ไทย']);
+        $this->actingAs($this->teacher);
+        foreach ([1, 2] as $page) {
+            $response = $this->get($url.'&page='.$page)->assertOk();
+            $this->assertSame(31, $response->inertiaProps('records.total'));
+            $albums = array_column($response->inertiaProps('records.data'), 'weekly_photos');
+            $this->assertCount(1, $albums);
+            $this->assertCount(2, $albums[0]);
+            $this->assertSame('2026-10-21', $albums[0][0]['date']);
+            $this->assertStringNotContainsString('uploads/', json_encode($albums));
+            $this->get($albums[0][0]['url'].'?thumbnail=1')->assertOk();
+        }
+        $other = User::create(['id' => 'album-other', 'username' => 'album-other', 'name' => 'ครูอื่น', 'password' => 'not-used', 'role' => 'tambon', 'tambon' => 'image-t2']);
+        $this->actingAs($other)->get($albums[0][0]['url'].'?thumbnail=1')->assertForbidden();
     }
 
     private function png(): string

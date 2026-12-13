@@ -15,6 +15,8 @@ export type SharedProps = {
 
 export type Tambon = { id: string; name: string; icon?: string | null }
 
+export type WeeklyPhoto = { url: string; date: string | null; level: string | null }
+
 export type RecordRow = {
   id: string
   weekly_submission_id?: number | null
@@ -36,6 +38,7 @@ export type RecordRow = {
   problem?: string | null
   suggestion?: string | null
   supervisor_comment?: string | null
+  weekly_photos?: WeeklyPhoto[]
   images_count?: number
   images?: { id: number | string; record_id: string; file_path: string; preview_src?: string | null; view_url?: string | null }[]
   attendance?: AttendanceRow[]

@@ -11,7 +11,7 @@ registerHooks({
     return nextResolve(specifier, context)
   },
 })
-const { buildDocumentDocx, documentPrintPageGeometry, resolveDocumentAssetUrl } = await import('../../resources/js/lib/document-export.ts')
+const { buildDocumentDocx, weeklyPhotoDocx, documentPrintPageGeometry, resolveDocumentAssetUrl } = await import('../../resources/js/lib/document-export.ts')
 const { defaultPageSettings } = await import('../../resources/js/lib/document-model.ts')
 const { removeTablePlusPrintControls, waitForPrintImages } = await import('../../resources/js/lib/document-print.ts')
 
@@ -656,4 +656,21 @@ test('missing pixels, failed pixel validation and stalled loads never enable pri
   const pending = assert.rejects(waitForPrintImages({ images: [printImage({ complete: false })] }), /โหลดรูปภาพไม่สำเร็จ/)
   t.mock.timers.tick(15000)
   await pending
+})
+
+test('the weekly Word album embeds every photo in pairs with editable Thai labels', async () => {
+  const week = { week: 4, semester: '2', year: '2569', tambonName: 'บ้านแพน' }
+  const photos = Array.from({ length: 5 }, (_, i) => ({ url: `/records/a/image-files/${i}`, date: '26 พ.ย. 2569', level: 'ประถมศึกษา' }))
+  const blob = await weeklyPhotoDocx(week, photos, options)
+  const zip = await JSZip.loadAsync(await blob.arrayBuffer())
+  const xml = await zip.file('word/document.xml').async('string')
+  assert.equal(xml.match(/<w:drawing>/g).length, 5)
+  assert.equal(xml.match(/<w:br w:type="page"/g).length, 2)
+  assert.equal(xml.match(/ภาพกิจกรรมการเรียนรู้ สัปดาห์ที่ 4/g).length, 3)
+  assert.match(xml, /บ้านแพน.*ภาคเรียนที่ 2 ปีการศึกษา 2569/)
+  assert.match(xml, /ภาพที่ 5.*ประถมศึกษา.*26 พ.ย. 2569/)
+  assert.doesNotMatch(xml, /<w:tbl>|<w:keepNext\/>|<w:keepLines\/>/)
+  assert.doesNotMatch(await zip.file('word/_rels/document.xml.rels').async('string'), /TargetMode="External"/)
+  await assert.rejects(weeklyPhotoDocx(week, [], options), /ไม่มีรูป/)
+  await assert.rejects(weeklyPhotoDocx(week, [photos[0], { url: 'https://other.example/a.jpg' }], options), /ภาพที่ 2/)
 })

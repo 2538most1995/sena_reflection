@@ -1,4 +1,4 @@
-import type { RecordRow } from '@/types'
+import type { RecordRow, WeeklyPhoto } from '@/types'
 
 export type WeekGroup = {
   key: string
@@ -11,6 +11,7 @@ export type WeekGroup = {
   records: RecordRow[]
   totalStudents: number
   totalPresent: number
+  photos: WeeklyPhoto[]
   totalImages: number
 }
 
@@ -53,6 +54,7 @@ export function groupRecordsByWeek(recordsInput: unknown): WeekGroup[] {
         records: [],
         totalStudents: 0,
         totalPresent: 0,
+        photos: [],
         totalImages: 0,
       }
       groupMap.set(key, group)
@@ -61,6 +63,7 @@ export function groupRecordsByWeek(recordsInput: unknown): WeekGroup[] {
     group.records.push(record)
     group.totalStudents += Number(record.total) || 0
     group.totalPresent += Number(record.present) || 0
+    if (record.weekly_photos) group.photos = record.weekly_photos
     group.totalImages += Number(record.images_count) || 0
     if (!group.date && record.date) {
       group.date = record.date
@@ -68,6 +71,7 @@ export function groupRecordsByWeek(recordsInput: unknown): WeekGroup[] {
   }
 
   return Array.from(groupMap.values()).map((group) => {
+    if (group.photos.length) group.totalImages = group.photos.length
     group.records.sort((a, b) => (levelOrder[a.level || ''] || 99) - (levelOrder[b.level || ''] || 99))
     return group
   })

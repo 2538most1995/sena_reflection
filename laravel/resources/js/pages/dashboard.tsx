@@ -15,7 +15,6 @@ import {
   Eye,
   FilePdf,
   Funnel,
-  ImageSquare,
   MagnifyingGlass,
   NotePencil,
   Plus,
@@ -28,6 +27,7 @@ import { FormEvent, Fragment, useEffect, useMemo, useState } from 'react'
 import { AppShell } from '@/components/app-shell'
 import { DeleteDraftButton } from '@/components/delete-draft-button'
 import { AcademicTermNotice, type ActiveAcademicTerm } from '@/components/academic-term-notice'
+import { WeeklyPhotos, WeeklyPhotoWord } from '@/components/dashboard/weekly-photos'
 import { DashboardCharts, type DashboardChartDraft } from '@/components/dashboard/dashboard-charts'
 import { FlashMessages } from '@/components/flash-messages'
 import { ExportPanel } from '@/components/export-panel'
@@ -494,19 +494,19 @@ function RecordsList({ records }: { records?: Paginated<RecordRow> | null }) {
         </Button>
       </div>
 
-      {/* Desktop Minimal Data Table — Fits 100% without horizontal scroll on all desktop widths (1024px+) */}
-      <div className="hidden overflow-hidden rounded-2xl border border-border/80 bg-card lg:block">
+      {/* Weekly records on desktop */}
+      <div className="hidden overflow-x-auto rounded-2xl border border-border/80 bg-card lg:block">
         <table className="w-full border-collapse text-left text-xs">
           <thead>
             <tr className="border-b border-border/80 bg-muted/40 text-[11px] font-semibold text-muted-foreground">
-              <th className="whitespace-nowrap px-3 py-2.5 xl:px-3.5">สัปดาห์</th>
-              <th className="whitespace-nowrap px-2.5 py-2.5 xl:px-3">วันที่สอน</th>
-              <th className="hidden whitespace-nowrap px-2.5 py-2.5 xl:table-cell xl:px-3">ปี / ภาค</th>
-              <th className="whitespace-nowrap px-2.5 py-2.5 xl:px-3">ตำบล</th>
-              <th className="whitespace-nowrap px-2.5 py-2.5 xl:px-3">ระดับชั้น</th>
-              <th className="whitespace-nowrap px-2.5 py-2.5 xl:px-3">การเข้าเรียน</th>
-              <th className="whitespace-nowrap px-2.5 py-2.5 xl:px-3">รูปภาพ</th>
-              <th className="whitespace-nowrap px-3 py-2.5 text-right xl:px-3.5">จัดการ</th>
+              <th className="whitespace-nowrap px-2 py-2.5 xl:px-3.5">สัปดาห์</th>
+              <th className="whitespace-nowrap px-2 py-2.5 xl:px-3">วันที่สอน</th>
+              <th className="hidden whitespace-nowrap px-2 py-2.5 2xl:table-cell xl:px-3">ปี / ภาค</th>
+              <th className="hidden whitespace-nowrap px-2 py-2.5 xl:table-cell xl:px-3">ตำบล</th>
+              <th className="whitespace-nowrap px-2 py-2.5 xl:px-3">ระดับชั้น</th>
+              <th className="whitespace-nowrap px-2 py-2.5 xl:px-3">การเข้าเรียน</th>
+              <th className="whitespace-nowrap px-2 py-2.5 xl:px-3">รูปภาพ</th>
+              <th className="whitespace-nowrap px-2 py-2.5 text-right xl:px-3.5">จัดการ</th>
             </tr>
           </thead>
           <tbody className="divide-y divide-border/60">
@@ -516,25 +516,26 @@ function RecordsList({ records }: { records?: Paginated<RecordRow> | null }) {
               return (
                 <Fragment key={group.key}>
                   <tr className="cursor-pointer transition-colors hover:bg-muted/35" onClick={() => toggleExpand(group.key)}>
-                    <td className="whitespace-nowrap px-3 py-2.5 xl:px-3.5">
+                    <td className="whitespace-nowrap px-2 py-2.5 xl:px-3.5">
                       <Badge variant="default" className="font-semibold">
                         {`สัปดาห์ ${group.week}`}
                       </Badge>
-                      <small className="mt-0.5 block text-[10px] tabular-nums text-muted-foreground xl:hidden">
+                      <small className="mt-0.5 block text-[10px] tabular-nums text-muted-foreground 2xl:hidden">
                         ภาค {group.semester}/{group.year}
                       </small>
                     </td>
-                    <td className="whitespace-nowrap px-2.5 py-2.5 text-[11.5px] font-medium tabular-nums text-foreground xl:px-3">
+                    <td className="whitespace-nowrap px-2 py-2.5 text-[11.5px] font-medium tabular-nums text-foreground xl:px-3">
                       {group.date ? thaiDate(group.date) : '-'}
+                      <small className="block max-w-20 truncate text-[10px] text-muted-foreground xl:hidden" title={group.tambonName}>{group.tambonName}</small>
                     </td>
-                    <td className="hidden whitespace-nowrap px-2.5 py-2.5 xl:table-cell xl:px-3">
+                    <td className="hidden whitespace-nowrap px-2 py-2.5 2xl:table-cell xl:px-3">
                       <b className="text-[11.5px] font-semibold tabular-nums text-foreground">{group.year}</b>
                       <small className="block text-[10px] text-muted-foreground">ภาคเรียน {group.semester}</small>
                     </td>
-                    <td className="max-w-[110px] truncate px-2.5 py-2.5 text-[11.5px] font-medium text-foreground xl:max-w-[150px] xl:px-3" title={group.tambonName}>
+                    <td className="hidden max-w-[110px] truncate xl:table-cell px-2 py-2.5 text-[11.5px] font-medium text-foreground xl:max-w-[150px] xl:px-3" title={group.tambonName}>
                       {group.tambonName}
                     </td>
-                    <td className="px-2.5 py-2.5 xl:px-3">
+                    <td className="px-2 py-2.5 xl:px-3">
                       <div className="flex flex-wrap items-center gap-1">
                         {[...new Set(group.records.map((record) => record.level || '-'))].map((level) => (
                           <Badge key={level} variant={levelBadgeVariant(level)} title={level} className="px-2 py-0.5 text-[10.5px]">
@@ -544,9 +545,9 @@ function RecordsList({ records }: { records?: Paginated<RecordRow> | null }) {
                         <span className="text-[10.5px] tabular-nums text-muted-foreground">({group.records.length})</span>
                       </div>
                     </td>
-                    <td className="whitespace-nowrap px-2.5 py-2.5 xl:px-3">
+                    <td className="whitespace-nowrap px-2 py-2.5 xl:px-3">
                       <div className="flex items-center gap-2">
-                        <div className="hidden h-1.5 w-12 overflow-hidden rounded-full bg-muted xl:block 2xl:w-16" aria-hidden="true">
+                        <div className="hidden h-1.5 w-12 overflow-hidden rounded-full bg-muted 2xl:block 2xl:w-16" aria-hidden="true">
                           <div className="h-full rounded-full bg-primary" style={{ width: `${groupRate}%` }} />
                         </div>
                         <span className="text-[11.5px] font-semibold tabular-nums text-foreground">
@@ -555,13 +556,10 @@ function RecordsList({ records }: { records?: Paginated<RecordRow> | null }) {
                         </span>
                       </div>
                     </td>
-                    <td className="whitespace-nowrap px-2.5 py-2.5 text-[11.5px] text-muted-foreground xl:px-3">
-                      <span className="inline-flex items-center gap-1 tabular-nums">
-                        <ImageSquare size={13} weight="duotone" className="text-muted-foreground/80" />
-                        {group.totalImages}
-                      </span>
+                    <td className="whitespace-nowrap px-2 py-2.5 text-[11.5px] text-muted-foreground xl:px-3">
+                      <WeeklyPhotos group={group} />
                     </td>
-                    <td className="whitespace-nowrap px-3 py-2.5 text-right xl:px-3.5">
+                    <td className="whitespace-nowrap px-2 py-2.5 text-right xl:px-3.5">
                       <div className="inline-flex items-center justify-end gap-1">
                         <Button
                           asChild
@@ -579,6 +577,7 @@ function RecordsList({ records }: { records?: Paginated<RecordRow> | null }) {
                             <span className="2xl:hidden">PDF</span>
                           </Link>
                         </Button>
+                        <WeeklyPhotoWord group={group} />
                         <Button
                           type="button"
                           variant={isExpanded ? 'secondary' : 'outline'}
@@ -737,12 +736,12 @@ function RecordsList({ records }: { records?: Paginated<RecordRow> | null }) {
       </div>
 
       {/* Mobile & Tablet Card List with Level Accordion — Zero horizontal scroll */}
-      <div className="grid gap-2.5 lg:hidden">
+      <div className="grid grid-cols-1 gap-2.5 lg:hidden">
         {groups.map((group) => {
           const isExpanded = !!expandedKeys[group.key]
           const groupRate = group.totalStudents > 0 ? Math.min(100, Math.round((group.totalPresent / group.totalStudents) * 100)) : 0
           return (
-            <article key={group.key} className="surface-elevated rounded-2xl border border-border/85 bg-card p-3.5">
+            <article key={group.key} className="surface-elevated min-w-0 rounded-2xl border border-border/85 bg-card p-3.5">
               <div className="flex cursor-pointer items-start justify-between gap-2.5" onClick={() => toggleExpand(group.key)}>
                 <div className="min-w-0">
                   <div className="flex flex-wrap items-center gap-1.5">
@@ -758,15 +757,6 @@ function RecordsList({ records }: { records?: Paginated<RecordRow> | null }) {
                   </p>
                 </div>
                 <div className="flex shrink-0 items-center gap-1">
-                  <Button asChild variant="outline" size="xs" onClick={(e) => e.stopPropagation()} title={`พิมพ์ PDF สัปดาห์ที่ ${group.week}`}>
-                    <Link
-                      href={appUrl(`/exports/browser-print?scope=week&year=${group.year}&semester=${group.semester}&week=${group.week}${group.records[0]?.tambon ? `&tambon=${group.records[0].tambon}` : ''}`)}
-                      rel="noopener"
-                    >
-                      <FilePdf size={13} weight="duotone" className="text-indigo-600 dark:text-indigo-400" />
-                      PDF
-                    </Link>
-                  </Button>
                   <Button
                     type="button"
                     variant={isExpanded ? 'secondary' : 'outline'}
@@ -790,15 +780,25 @@ function RecordsList({ records }: { records?: Paginated<RecordRow> | null }) {
                 ))}
               </div>
 
-              <div className="mt-2.5 grid grid-cols-2 gap-2 border-t border-border/60 pt-2 text-[11px] text-muted-foreground">
-                <div>
-                  มาเรียน:{' '}
-                  <b className="font-semibold tabular-nums text-foreground">
-                    {number(group.totalPresent)}/{number(group.totalStudents)} ({groupRate}%)
-                  </b>
-                </div>
-                <div>
-                  รูปภาพ: <b className="font-semibold tabular-nums text-foreground">{group.totalImages} รูป</b>
+              <div className="mt-2 text-[11px] text-muted-foreground">
+                มาเรียน{' '}
+                <b className="font-semibold tabular-nums text-foreground">
+                  {number(group.totalPresent)}/{number(group.totalStudents)} ({groupRate}%)
+                </b>
+              </div>
+              <div className="mt-2 flex flex-wrap items-center justify-between gap-2 border-t border-border/60 pt-2">
+                <WeeklyPhotos group={group} />
+                <div className="ml-auto flex items-center gap-1">
+                  <Button asChild variant="outline" size="xs" onClick={(e) => e.stopPropagation()} title={`พิมพ์ PDF สัปดาห์ที่ ${group.week}`}>
+                    <Link
+                      href={appUrl(`/exports/browser-print?scope=week&year=${group.year}&semester=${group.semester}&week=${group.week}${group.records[0]?.tambon ? `&tambon=${group.records[0].tambon}` : ''}`)}
+                      rel="noopener"
+                    >
+                      <FilePdf size={13} weight="duotone" className="text-indigo-600 dark:text-indigo-400" />
+                      PDF
+                    </Link>
+                  </Button>
+                  <WeeklyPhotoWord group={group} />
                 </div>
               </div>
 

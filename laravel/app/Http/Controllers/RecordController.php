@@ -99,13 +99,21 @@ class RecordController extends Controller
         ])->setPrivate();
     }
 
-    public function imageFile(Request $request, TeachingRecord $record, string $asset, RecordImageAssets $assets): BinaryFileResponse
+    public function imageFile(Request $request, TeachingRecord $record, string $asset, RecordImageAssets $assets): Response
     {
         $this->authorizeScope($request, $record);
         $image = $record->images()->get()->first(fn (RecordImage $image): bool => hash_equals($assets->assetKey($image), $asset));
         abort_if($image === null, 404);
         $realPath = $assets->resolve((string) $image->file_path);
         abort_if($realPath === null, 404);
+
+        if ($request->boolean('thumbnail') && ($preview = $assets->smallPreview($realPath)) !== null) {
+            return response($preview, 200, [
+                'Content-Type' => 'image/jpeg',
+                'Cache-Control' => 'private, max-age=300',
+                'X-Content-Type-Options' => 'nosniff',
+            ])->setPrivate();
+        }
 
         return response()->file($realPath, [
             'Cache-Control' => 'private, max-age=300',
