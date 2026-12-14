@@ -55,6 +55,8 @@ const childrenOf = (node: JSONContent) => node.content || []
 const pxToTwips = (value: number) => Math.round(value * 15)
 const recordNodeTypes = new Set(['recordInfoRow', 'recordInfoCell', 'recordSectionTitle', 'recordBody', 'recordSignature', 'recordGroup'])
 const recordFont = 'TH Sarabun New'
+// Tag both the default and complex-script language for Word.
+const thaiLanguage = { value: 'th-TH', bidirectional: 'th-TH' }
 const dottedUnderline = { type: UnderlineType.DOTTED } as const
 const dottedBorder = { style: BorderStyle.DOTTED, size: 4, color: '000000', space: 0 } as const
 function recordRun(context: Pick<Context, 'model'>, extraPt = 0): IRunOptions {
@@ -114,7 +116,7 @@ function headerCellContent(nodes: JSONContent[]): JSONContent[] {
 }
 
 function runOptions(node: JSONContent): IRunOptions {
-  const options: IRunOptions = { text: node.text || '', language: { value: 'th-TH' } }
+  const options: IRunOptions = { text: node.text || '', language: thaiLanguage }
   const result = { ...options }
   for (const mark of node.marks || []) {
     const attrs = mark.attrs || {}
@@ -350,6 +352,40 @@ async function objectRun(object: DocumentObject, context: Context, forceInline =
   })
 }
 
+let thaiWords: Intl.Segmenter | undefined
+
+// Word for Mac can treat a whole Thai phrase between spaces as one word.
+// Give it optional (zero-width) word boundaries only in long distributed lines.
+// Segment across formatting runs so a mark change cannot split a Thai syllable.
+function withThaiWrapHints(node: JSONContent, context: Context): JSONContent {
+  if (typeof Intl.Segmenter !== 'function') return node
+  const children = childrenOf(node)
+  const runs = children.map(child => child.type === 'text' ? child.text ?? '' : '\n')
+  const text = runs.join('')
+  // Leave short lines alone. Sizes are in half-points and page widths in twips.
+  const halfEm = numberValue(context.runDefaults?.size, 32) * 5
+  if (text.length * halfEm < contentWidth(context) || !/[ก-ฮ]/u.test(text)) return node
+
+  thaiWords ??= new Intl.Segmenter('th', { granularity: 'word' })
+  const breaks = new Set<number>()
+  for (const { index, isWordLike } of thaiWords.segment(text)) {
+    if (isWordLike && index > 0 && /[ก-ฮะ-ฺเ-ๅ็-๎]/u.test(text[index - 1]) && /[ก-ฮเ-ไ]/u.test(text[index])) {
+      breaks.add(index)
+    }
+  }
+  if (!breaks.size) return node
+
+  let offset = 0
+  const content = children.map((child, i) => {
+    const start = offset
+    offset += runs[i].length
+    if (child.type !== 'text' || child.marks?.some(mark => mark.type === 'code' || mark.type === 'link')) return child
+    const wrapped = runs[i].replace(/[ก-ฮเ-ไ]/gu, (letter, pos) => breaks.has(start + pos) ? '\u200B' + letter : letter)
+    return wrapped === child.text ? child : { ...child, text: wrapped }
+  })
+  return { ...node, content }
+}
+
 async function paragraph(node: JSONContent, context: Context, list?: ListContext, preparedRuns?: ParagraphChild[]): Promise<Paragraph> {
   const attrs = attrsOf(node)
   recordOffsetWarning(node, context)
@@ -361,7 +397,11 @@ async function paragraph(node: JSONContent, context: Context, list?: ListContext
   const writingLine = context.recordBody || attrs.recordLine
   const runDefaults = isTitle ? { ...context.runDefaults, ...recordRun(context, 4), bold: true, boldComplexScript: true }
     : writingLine ? { ...context.runDefaults, underline: dottedUnderline } : context.runDefaults
-  const runs = preparedRuns ?? await inlineChildren(node, { ...context, runDefaults })
+  const requestedAlignment = paragraphAlignments[String(attrs.textAlign)] || (isTitle || isSignaturePart ? AlignmentType.CENTER : defaults.alignment)
+  const alignment = writingLine && (!requestedAlignment || requestedAlignment === AlignmentType.JUSTIFIED)
+    ? AlignmentType.THAI_DISTRIBUTE : requestedAlignment
+  const inline = alignment === AlignmentType.THAI_DISTRIBUTE && !preparedRuns ? withThaiWrapHints(node, context) : node
+  const runs = preparedRuns ?? await inlineChildren(inline, { ...context, runDefaults })
   const attached = [...context.objectsByParagraph.get(String(attrs.id || '')) || []]
   if (!context.pagination.pageHasAnchor) {
     attached.push(...context.objectsByPage.get(context.pagination.explicitPage) || [])
@@ -381,9 +421,6 @@ async function paragraph(node: JSONContent, context: Context, list?: ListContext
     context.placedObjects.add(object.id)
   }
   const heading = node.type === 'heading' ? [HeadingLevel.HEADING_1, HeadingLevel.HEADING_2, HeadingLevel.HEADING_3, HeadingLevel.HEADING_4, HeadingLevel.HEADING_5, HeadingLevel.HEADING_6][Math.max(0, Math.min(5, numberValue(attrs.level, 1) - 1))] : undefined
-  const requestedAlignment = paragraphAlignments[String(attrs.textAlign)] || (isTitle || isSignaturePart ? AlignmentType.CENTER : defaults.alignment)
-  const alignment = writingLine && (!requestedAlignment || requestedAlignment === AlignmentType.JUSTIFIED)
-    ? AlignmentType.THAI_DISTRIBUTE : requestedAlignment
   const defaultLine = isTitle ? 264 : defaults.spacing?.line ?? Math.round((heading ? [1.3, 1.35, 1.4][Math.max(0, Math.min(2, numberValue(attrs.level, 1) - 1))] : 1.5) * 240)
   const indent = {
     ...defaults.indent,
@@ -763,7 +800,7 @@ async function buildDocx(models: WebDocument[], options: DocxExportOptions, titl
       id: 'Header', name: 'header', basedOn: 'Normal',
       paragraph: { ...wordPagination, spacing: { before: 0, after: 0, line: 240, lineRule: LineRuleType.AUTO } },
     }], default: {
-      document: { run: { ...(context.recordTemplate ? recordRun(context) : { font: 'Sarabun', size: 32, sizeComplexScript: 32, color: '172033' }), language: { value: 'th-TH' } }, paragraph: { ...wordPagination, spacing: { after: 160, line: 360, lineRule: LineRuleType.AUTO } } },
+      document: { run: { ...(context.recordTemplate ? recordRun(context) : { font: 'Sarabun', size: 32, sizeComplexScript: 32, color: '172033' }), language: thaiLanguage }, paragraph: { ...wordPagination, spacing: { after: 160, line: 360, lineRule: LineRuleType.AUTO } } },
       heading1: { run: { font: context.recordTemplate ? recordFont : 'Sarabun', size: 60, sizeComplexScript: 60, bold: true, boldComplexScript: true, color: '172033' }, paragraph: { ...wordPagination, spacing: { before: 280, after: 160 } } },
       heading2: { run: { font: context.recordTemplate ? recordFont : 'Sarabun', size: 46, sizeComplexScript: 46, bold: true, boldComplexScript: true, color: '172033' }, paragraph: { ...wordPagination, spacing: { before: 240, after: 160 } } },
       heading3: { run: { font: context.recordTemplate ? recordFont : 'Sarabun', size: 38, sizeComplexScript: 38, bold: true, boldComplexScript: true, color: '172033' }, paragraph: { ...wordPagination, spacing: { before: 200, after: 160 } } },

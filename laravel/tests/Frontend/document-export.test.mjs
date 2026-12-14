@@ -448,6 +448,60 @@ test('record text uses Thai distribution and dotted runs across formatting, link
   assert.doesNotMatch(subject.find(r => r.includes('รหัสวิชา')), /<w:u\b/)
 })
 
+test('Thai word boundaries allow wrapping long mixed-language records without changing the stored runs', async () => {
+  const model = recordTemplateFixture()
+  const body = model.content.content.find(node => node.type === 'recordBody')
+  const first = 'ครูจัดกิจกรรมการเรียนรู้เรื่องการทำแผนธุรกิจเพื่อการเข้าสู่อาชีพ โดยมุ่งเน้นให้ผู้'
+  const second = 'เรียนมีความรู้ความเข้าใจเกี่ยวกับการวิเคราะห์ชุมชนตามหลัก SWOT Analysis พ.ศ. 2570'
+  body.content = [{ type: 'paragraph', content: [
+    { type: 'text', text: first },
+    { type: 'text', text: second, marks: [{ type: 'bold' }] },
+    { type: 'hardBreak' },
+    { type: 'text', text: 'Fun with Vocabulary 3.5' },
+  ] }]
+  const original = structuredClone(model)
+  const { xml } = await archive(model)
+  const weekly = await weeklyRecordDocx([model, structuredClone(model)], 'ทดสอบรายสัปดาห์')
+  const zip = await JSZip.loadAsync(await weekly.arrayBuffer())
+  const combined = await zip.file('word/document.xml').async('string')
+  for (const [source, count] of [[xml, 1], [combined, 2]]) {
+    const paragraphs = source.match(/<w:p>.*?<\/w:p>/g).filter(p => p.includes('SWOT Analysis'))
+    assert.equal(paragraphs.length, count)
+    for (const p of paragraphs) {
+      assert.match(p, /w:jc w:val="thaiDistribute"/)
+      assert.match(p, /<w:lang w:val="th-TH" w:bidi="th-TH"/)
+      assert.match(p, /w:u w:val="dotted"/)
+      assert.match(p, /<w:b\/>/)
+      assert.equal(p.match(/<w:br\/>/g).length, 1)
+      const text = [...p.matchAll(/<w:t [^>]*>(.*?)<\/w:t>/g)].map(m => m[1]).join('')
+      assert.equal(text.replaceAll('\u200B', ''), first + second + 'Fun with Vocabulary 3.5')
+      assert.match(text, /\u200B/)
+      assert.doesNotMatch(text, /\u200B[\p{M}ะาำๆ\dA-Za-z]|\u200B\u200B/u)
+      assert.ok(text.includes('SWOT Analysis พ.ศ. 2570Fun with Vocabulary 3.5'))
+    }
+  }
+  assert.deepEqual(model, original)
+})
+
+test('Thai wrapping respects explicit alignment, existing word breaks and hyperlink text', async () => {
+  const model = recordTemplateFixture()
+  const body = model.content.content.find(node => node.type === 'recordBody')
+  const text = 'การจัดกิจกรรมการเรียนรู้เรื่องการทำแผนธุรกิจเพื่อการเข้าสู่อาชีพ'.repeat(2)
+  body.content = [
+    paragraph(text, { textAlign: 'left' }),
+    { type: 'paragraph', content: [
+      { type: 'text', text: 'เรียนรู้\u200Bการทำธุรกิจ ' + text },
+      { type: 'text', text: 'ตัวอย่าง' + text, marks: [{ type: 'link', attrs: { href: 'https://school.test/' } }] },
+    ] },
+  ]
+  const { xml } = await archive(model)
+  const left = paragraphWith(xml, text)
+  assert.match(left, /w:jc w:val="left"/)
+  assert.doesNotMatch(left, /\u200B/)
+  assert.ok(xml.includes('ตัวอย่าง' + text))
+  assert.doesNotMatch(xml, /\u200B\u200B/)
+})
+
 test('record paragraph overrides and shifted signature parts keep all text and disclose positioning limits', async () => {
   const model = recordTemplateFixture()
   const body = model.content.content.find(node => node.type === 'recordBody')
