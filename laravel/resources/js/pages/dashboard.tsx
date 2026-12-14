@@ -1,3 +1,4 @@
+import { TeachingCalendarButton } from '@/components/teaching-calendar'
 import { AppLink as Link } from '@/components/app-link'
 import { appRouter as router } from '@/lib/app-router'
 import { appFetch as fetch, appUrl } from '@/lib/app-url'
@@ -971,6 +972,7 @@ export default function Dashboard(props: Props) {
           </div>
           <p className="mt-0.5 text-xs text-muted-foreground">ติดตามรายการ ตรวจสอบการเข้าเรียน และส่งออกเอกสาร</p>
         </div>
+        <TeachingCalendarButton year={props.filters.year || props.activeTerm.year} semester={props.filters.semester || props.activeTerm.semester} week={props.filters.week} />
       </div>
 
       <FlashMessages />

@@ -1,3 +1,4 @@
+import { TeachingCalendarButton } from '@/components/teaching-calendar'
 import { ArrowClockwise, BookOpen, CaretDown, CaretUp, Check, Database, MagnifyingGlass, NotePencil, UsersThree, WarningCircle, X } from '@phosphor-icons/react'
 import { useEffect, useMemo, useRef, useState } from 'react'
 import { AttendancePicker } from './attendance-picker'
@@ -28,7 +29,7 @@ type Props = {
   images: TeachingDraftImage[]
   imageBusy: boolean
   sourceLabel: string
-  term: string
+  scope: { year: string; semester: string; week: string | number }
   onChange: (value: TeachingLevelDraft) => void
   onSelectGroup: (groups: GroupOption[]) => Promise<void>
   onUploadImages: (files: File[]) => Promise<void>
@@ -51,7 +52,7 @@ export function TeachingDetailsForm({
   images,
   imageBusy,
   sourceLabel,
-  term,
+  scope,
   onChange,
   onSelectGroup,
   onUploadImages,
@@ -59,6 +60,7 @@ export function TeachingDetailsForm({
   onReorderImages,
   onRefreshSubjects,
 }: Props) {
+  const term = `${scope.semester}/${scope.year}`
   const level = teachingLevels.find((item) => item.code === levelCode) ?? teachingLevels[0]
   const catalogueGroups = useMemo(() => {
     const options = groups.filter(group => group.group_code && (!group.level || group.level === levelCode))
@@ -167,7 +169,10 @@ export function TeachingDetailsForm({
             <p className="text-xs text-muted-foreground">เลือกกลุ่มเรียนและรายวิชาสำหรับบันทึกนี้</p>
           </div>
         </div>
-        <Badge variant="outline" className="gap-1.5 px-3 py-1"><Database size={14} weight="duotone" className="text-primary" />{sourceLabel}{value.attendance.length > 0 && value.attendance_term ? ` · ${value.attendance_term}` : ''}</Badge>
+        <div className="flex w-full flex-wrap items-center gap-3 sm:w-auto">
+          <TeachingCalendarButton level={levelCode} year={scope.year} semester={scope.semester} week={scope.week} />
+          <Badge variant="outline" className="gap-1.5 px-3 py-1"><Database size={14} weight="duotone" className="text-primary" />{sourceLabel}{value.attendance.length > 0 && value.attendance_term ? ` · ${value.attendance_term}` : ''}</Badge>
+        </div>
       </div>
 
       <div className="grid gap-4 md:grid-cols-2">

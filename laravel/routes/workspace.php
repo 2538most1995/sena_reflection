@@ -3,10 +3,15 @@
 use App\Http\Controllers\DraftImageController;
 use App\Http\Controllers\DraftLifecycleController;
 use App\Http\Controllers\RecordCreateController;
+use App\Http\Controllers\TeachingCalendarController;
 use App\Http\Controllers\TeachingDraftController;
 use Illuminate\Support\Facades\Route;
 
 Route::middleware('auth')->group(function (): void {
+    Route::get('/teaching-calendar', [TeachingCalendarController::class, 'show'])->name('teaching-calendar.show');
+    Route::get('/admin/teaching-calendar/template/{format}', [TeachingCalendarController::class, 'template'])->whereIn('format', ['json', 'xlsx'])->name('teaching-calendar.template');
+    Route::post('/admin/teaching-calendar', [TeachingCalendarController::class, 'upload'])->middleware('throttle:30,1')->name('teaching-calendar.upload');
+
     Route::get('/record-options/workspace', [RecordCreateController::class, 'options'])->name('record-options.workspace');
 
     Route::get('/teaching-drafts', [TeachingDraftController::class, 'index'])->name('teaching-drafts.index');

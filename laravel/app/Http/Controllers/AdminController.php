@@ -7,6 +7,7 @@ use App\Models\Tambon;
 use App\Models\TeachingDraft;
 use App\Models\TeachingRecord;
 use App\Models\User;
+use App\Services\ActiveAcademicTermService;
 use App\Services\LegacyPrintService;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
@@ -63,14 +64,16 @@ class AdminController extends Controller
         'image_4_width_px' => '300', 'image_4_height_px' => '225', 'image_4_offset_x' => '0', 'image_4_offset_y' => '0',
     ];
 
-    public function index(Request $request): Response
+    public function index(Request $request, ActiveAcademicTermService $terms): Response
     {
         $this->district($request);
         $users = User::query()->orderBy('role')->orderBy('tambon')->get();
         $tambons = Tambon::query()->orderBy('id')->get();
         $settings = Setting::query()->whereIn('setting_key', self::SETTING_KEYS)->pluck('setting_value', 'setting_key');
 
-        return Inertia::render('admin/index', compact('users', 'tambons', 'settings'));
+        $activeTerm = $terms->resolve();
+
+        return Inertia::render('admin/index', compact('users', 'tambons', 'settings', 'activeTerm'));
     }
 
     public function storeUser(Request $request): RedirectResponse
