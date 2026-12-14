@@ -1,5 +1,5 @@
 import * as Dialog from '@radix-ui/react-dialog'
-import { CalendarDots, Copy, Key, PaperPlaneTilt, Plus, Sparkle, X } from '@phosphor-icons/react'
+import { CalendarDots, CaretDown, CaretUp, Copy, Key, Lightbulb, PaperPlaneTilt, Plus, Sparkle, X } from '@phosphor-icons/react'
 import { useRef, useState } from 'react'
 import { loadTeachingCalendar } from '@/components/teaching-calendar'
 import { teachingLevels, type LevelCode } from '@/components/teaching-workspace/types'
@@ -8,19 +8,36 @@ import { Input } from '@/components/ui/input'
 import { NativeSelect } from '@/components/ui/native-select'
 import { Textarea } from '@/components/ui/textarea'
 import { appFetch } from '@/lib/app-url'
-import { thaiDate } from '@/lib/utils'
+import {
+  countPromptExamples,
+  filterPromptExamples,
+  formatPromptExample,
+  mergePromptText,
+  promptCategories,
+  teachingAssistantTasks as tasks,
+  type PromptCategory,
+  type PromptExample,
+  type TeachingAssistantField as Field,
+  type TeachingAssistantTask as Task,
+} from '@/lib/teaching-assistant-prompts'
+import { cn, thaiDate } from '@/lib/utils'
 
-const tasks = {
-  ask: 'ถามทั่วไป',
-  result: 'ผลการจัดการเรียนรู้',
-  problem: 'ปัญหาและอุปสรรค',
-  suggestion: 'ข้อเสนอแนะและแนวทางแก้ไข',
-}
 const maxTurns = 6
 const maxPromptLength = 10000
-const followUps = ['ขออีก 3 แบบ', 'ปรับเป็นภาษาทางการ', 'ย่อให้กระชับ', 'ขยายความพร้อมตัวอย่าง']
-type Turn = { task: keyof typeof tasks; prompt: string; answer: string }
-type Field = Exclude<keyof typeof tasks, 'ask'>
+const followUps = ['ขออีก 3 แบบ', 'ปรับเป็นภาษาทางการ', 'ย่อให้กระชับ', 'ขยายความพร้อมตัวอย่าง', 'ปรับถ้อยคำให้สุภาพและเป็นกลาง']
+const placeholders: Record<Task, string> = {
+  ask: 'เช่น ช่วยร่างบันทึกหลังสอนครบ 3 หัวข้อ หรือออกแบบกิจกรรมสอนเรื่องเซต',
+  result: 'เช่น ผู้เรียนแยกประเภทของเซตได้ และทำใบงานเสร็จครบตามกำหนด',
+  problem: 'เช่น ผู้เรียนบางส่วนมาพบกลุ่มไม่สม่ำเสมอ และยังสับสนเรื่องเซตว่าง',
+  suggestion: 'เช่น สัปดาห์หน้าจะทบทวนเรื่องเซตว่างด้วยตัวอย่างใกล้ตัวและส่งใบงานเสริมผ่านไลน์',
+}
+const taskBadgeTone: Record<Task, string> = {
+  result: 'bg-blue-500/10 text-blue-700 dark:text-blue-300',
+  problem: 'bg-amber-500/10 text-amber-800 dark:text-amber-300',
+  suggestion: 'bg-emerald-500/10 text-emerald-700 dark:text-emerald-300',
+  ask: 'bg-violet-500/10 text-violet-700 dark:text-violet-300',
+}
+type Turn = { task: Task; prompt: string; answer: string }
 type Workspace = {
   level: LevelCode
   scope: { year: string; semester: string; week: string | number }
@@ -74,8 +91,11 @@ export function TeachingAssistantButton({ workspace, admin = false }: { workspac
 function AssistantPanel({ workspace, admin, busy, setBusy, close }: {
   workspace?: Workspace; admin: boolean; busy: boolean; setBusy: (value: boolean) => void; close: () => void
 }) {
-  const [task, setTask] = useState<keyof typeof tasks>('ask')
+  const [task, setTask] = useState<Task>('ask')
   const [prompt, setPrompt] = useState('')
+  const [appliedPrompt, setAppliedPrompt] = useState('')
+  const [showPrompts, setShowPrompts] = useState(true)
+  const [promptCategory, setPromptCategory] = useState<PromptCategory>('all')
   const [turns, setTurns] = useState<Turn[]>([])
   const latest = turns[turns.length - 1]
   const answer = latest?.answer ?? ''
@@ -90,10 +110,28 @@ function AssistantPanel({ workspace, admin, busy, setBusy, close }: {
   const week = Number(workspace?.scope.week) || undefined
   const level = teachingLevels.find(l => l.code === workspace?.level)
   const context = workspace ? [level?.name, week && `สัปดาห์ที่ ${week}`, workspace.subject].filter(Boolean).join(' · ') : ''
+  const visibleExamples = filterPromptExamples(promptCategory)
+  const hasCustomPrompt = prompt.trim().length > 0 && prompt.trim() !== appliedPrompt.trim()
 
   function clearNotices() {
     setError('')
     setFeedback('')
+  }
+
+  function applyExample(example: PromptExample, mode: 'replace' | 'combine') {
+    const formatted = formatPromptExample(example, workspace?.subject)
+    const merged = mergePromptText(prompt, formatted, mode, maxPromptLength)
+    clearNotices()
+    if (!merged.ok) {
+      setError(merged.error)
+      return
+    }
+    setTask(example.task)
+    setPrompt(merged.text)
+    setAppliedPrompt(mode === 'replace' ? merged.text : '')
+    setShowPrompts(false)
+    setFeedback(`ใส่ตัวอย่าง “${example.title}” แล้ว แก้ข้อความใน [ ] ให้ตรงกับการสอนจริงก่อนส่ง`)
+    requestAnimationFrame(() => questionBox.current?.focus())
   }
 
   async function run(action: () => Promise<void>) {
@@ -118,6 +156,7 @@ function AssistantPanel({ workspace, admin, busy, setBusy, close }: {
     const text = [prompt.trim(), ...rows.map(row => `${thaiDate(row.date)} · ${row.subject} — ${row.topic}`)].filter(Boolean).join('\n')
     if (text.length > maxPromptLength) throw new Error('ข้อความรวมยาวเกิน 10,000 ตัวอักษร กรุณาเลือกพิมพ์เฉพาะหัวข้อที่ต้องการ')
     setPrompt(text)
+    setAppliedPrompt('')
   }
 
   async function submit() {
@@ -139,6 +178,8 @@ function AssistantPanel({ workspace, admin, busy, setBusy, close }: {
     const next = { task, prompt: prompt.trim(), answer: data.answer }
     setTurns([...previous, next].slice(-maxTurns))
     setPrompt('')
+    setAppliedPrompt('')
+    setShowPrompts(false)
     requestAnimationFrame(() => responseBox.current?.scrollIntoView({ block: 'start' }))
   }
 
@@ -158,14 +199,17 @@ function AssistantPanel({ workspace, admin, busy, setBusy, close }: {
       </label>
       <p className="text-xs leading-relaxed text-muted-foreground">ระบบจะทดสอบให้โมเดลที่เลือกตอบข้อความสั้น ๆ เมื่อได้รับคำตอบแล้วจึงบันทึกโมเดลและคีย์แบบเข้ารหัส หากทดสอบไม่ผ่านจะคงค่าเดิมไว้</p>
     </> : <>
-      {workspace && <>
-        <p className="rounded-lg bg-muted px-3 py-2 text-sm [overflow-wrap:anywhere]">{context}</p>
-        <label className="grid gap-2 text-sm font-semibold">ให้ AI ช่วยเรื่องใด
-          <NativeSelect value={task} disabled={busy} onChange={e => { clearNotices(); setTask(e.target.value as keyof typeof tasks) }}>
-            {Object.entries(tasks).map(([value, label]) => <option key={value} value={value}>{value === 'ask' ? label : 'ร่าง' + label}</option>)}
-          </NativeSelect>
-        </label>
-      </>}
+      {workspace && context && <p className="rounded-lg bg-muted px-3 py-2 text-sm [overflow-wrap:anywhere]">{context}</p>}
+      <label className="grid gap-2 text-sm font-semibold">ให้ AI ช่วยเรื่องใด
+        <NativeSelect value={task} disabled={busy} onChange={e => {
+          const nextTask = e.target.value as Task
+          clearNotices()
+          setTask(nextTask)
+          setPromptCategory(nextTask)
+        }}>
+          {Object.entries(tasks).map(([value, label]) => <option key={value} value={value}>{value === 'ask' ? label : 'ร่าง' + label}</option>)}
+        </NativeSelect>
+      </label>
       {latest && <>
         <div ref={responseBox} className="flex scroll-mt-3 flex-wrap items-start justify-between gap-2">
           {turns.length > 1 ? <details className="min-w-0 flex-1 text-sm">
@@ -180,6 +224,7 @@ function AssistantPanel({ workspace, admin, busy, setBusy, close }: {
           <Button type="button" variant="outline" size="sm" disabled={busy} onClick={() => {
             setTurns([])
             setPrompt('')
+            setAppliedPrompt('')
             clearNotices()
             questionBox.current?.focus()
           }}>เริ่มสนทนาใหม่</Button>
@@ -208,11 +253,102 @@ function AssistantPanel({ workspace, admin, busy, setBusy, close }: {
         {!prompt && answer.trim() && <div className="flex flex-wrap gap-2">
           {followUps.map(text => <Button key={text} type="button" size="sm" variant="outline" disabled={busy} onClick={() => {
             setPrompt(text)
+            setAppliedPrompt('')
             clearNotices()
             questionBox.current?.focus()
           }}>{text}</Button>)}
         </div>}
       </>}
+      <section aria-label="ตัวช่วย Prompt ตัวอย่าง" className="grid min-w-0 gap-2.5 rounded-xl border border-violet-400/35 bg-muted/30 p-3">
+        <div className="flex flex-wrap items-center justify-between gap-2">
+          <div className="flex min-w-0 items-center gap-2">
+            <span className="grid size-7 shrink-0 place-items-center rounded-lg bg-violet-500/10 text-violet-600 dark:text-violet-300">
+              <Lightbulb size={16} weight="duotone" />
+            </span>
+            <div className="min-w-0">
+              <p className="text-sm font-semibold text-foreground">ตัวช่วย Prompt ตัวอย่าง (บันทึกหลังสอน)</p>
+              <p className="text-[11px] leading-snug text-muted-foreground">ดูแนวทางหรือกดนำไปใช้ แล้วแก้ข้อความใน [ ] ให้ตรงกับการสอนจริง</p>
+            </div>
+          </div>
+          <Button
+            type="button"
+            variant="outline"
+            size="xs"
+            disabled={busy}
+            aria-expanded={showPrompts}
+            aria-controls="ai-prompt-helper"
+            onClick={() => { clearNotices(); setShowPrompts(open => !open) }}
+          >
+            {showPrompts ? <><CaretUp size={13} />ซ่อนตัวอย่าง</> : <><CaretDown size={13} />ดูตัวอย่าง ({countPromptExamples('all')})</>}
+          </Button>
+        </div>
+        {showPrompts && <div id="ai-prompt-helper" className="grid min-w-0 gap-2.5">
+          <div className="flex flex-wrap gap-1.5" role="group" aria-label="หมวดหมู่ตัวอย่างคำสั่ง">
+            {promptCategories.map(category => {
+              const active = promptCategory === category.value
+              return <button
+                key={category.value}
+                type="button"
+                disabled={busy}
+                aria-pressed={active}
+                onClick={() => setPromptCategory(category.value)}
+                className={cn(
+                  'focus-ring cursor-pointer rounded-lg border px-2.5 py-1 text-xs font-medium transition-colors disabled:pointer-events-none disabled:opacity-50',
+                  active
+                    ? 'border-violet-600 bg-violet-600 text-white'
+                    : 'border-border bg-card text-muted-foreground hover:border-violet-400/50 hover:text-foreground',
+                )}
+              >
+                {category.label} ({countPromptExamples(category.value)})
+              </button>
+            })}
+          </div>
+          <div className="grid max-h-56 gap-2 overflow-y-auto overscroll-contain pr-0.5">
+            {visibleExamples.map(example => {
+              const formatted = formatPromptExample(example, workspace?.subject)
+              return <article key={example.id} className="grid min-w-0 gap-2 rounded-xl border border-border/85 bg-card p-3 transition-colors hover:border-violet-400/60">
+                <div className="flex flex-wrap items-start justify-between gap-2">
+                  <div className="min-w-0 flex-1">
+                    <h3 className="text-xs font-semibold text-foreground sm:text-[13px]">{example.title}</h3>
+                    <p className="mt-0.5 text-[11px] text-muted-foreground">{example.hint}</p>
+                  </div>
+                  <span className={cn('shrink-0 rounded-md px-2 py-0.5 text-[10.5px] font-medium', taskBadgeTone[example.task])}>
+                    {example.task === 'ask' ? 'ครบชุด / ทั่วไป' : tasks[example.task]}
+                  </span>
+                </div>
+                <p className="whitespace-pre-line rounded-lg bg-muted/55 px-2.5 py-2 text-xs leading-relaxed text-foreground/90 [overflow-wrap:anywhere]">
+                  {formatted}
+                </p>
+                <div className="flex flex-wrap items-center justify-end gap-1.5">
+                  <Button
+                    type="button"
+                    variant="ghost"
+                    size="xs"
+                    disabled={busy}
+                    onClick={async () => {
+                      clearNotices()
+                      try { await navigator.clipboard.writeText(formatted); setFeedback(`คัดลอกตัวอย่าง “${example.title}” แล้ว`) }
+                      catch { setError('กรุณาเลือกข้อความและคัดลอกด้วยตนเอง') }
+                    }}
+                  >
+                    <Copy size={13} />คัดลอก
+                  </Button>
+                  {hasCustomPrompt ? <>
+                    <Button type="button" variant="outline" size="xs" disabled={busy} onClick={() => applyExample(example, 'combine')}>
+                      <Plus size={13} />รวมกับที่พิมพ์
+                    </Button>
+                    <Button type="button" size="xs" disabled={busy} className="bg-violet-600 text-white hover:bg-violet-700" onClick={() => applyExample(example, 'replace')}>
+                      วางแทน
+                    </Button>
+                  </> : <Button type="button" size="xs" disabled={busy} className="bg-violet-600 text-white hover:bg-violet-700" onClick={() => applyExample(example, 'replace')}>
+                    ใช้ตัวอย่างนี้
+                  </Button>}
+                </div>
+              </article>
+            })}
+          </div>
+        </div>}
+      </section>
       <div className="grid gap-2">
         <div className="flex flex-wrap items-center justify-between gap-2">
           <label htmlFor="ai-question" className="text-sm font-semibold">{latest ? 'ถามต่อหรือขอปรับคำตอบ' : task === 'ask' ? 'คำถามของคุณ' : 'ข้อมูลที่อยากให้ช่วยร่าง'}</label>
@@ -220,7 +356,7 @@ function AssistantPanel({ workspace, admin, busy, setBusy, close }: {
             <CalendarDots size={16} />เพิ่มหัวข้อจากปฏิทิน
           </Button>}
         </div>
-        <Textarea id="ai-question" ref={questionBox} disabled={busy} rows={latest ? 2 : 4} maxLength={maxPromptLength} placeholder={latest ? 'เช่น ขอแนวทางแก้ไขปัญหานี้ที่ทำได้ในสัปดาห์หน้า' : task === 'ask' ? 'เช่น ช่วยออกแบบกิจกรรมสอนเรื่องเซต โดยใช้สิ่งของในห้องเรียน' : 'เช่น ผู้เรียนแยกประเภทของเซตได้ แต่ยังสับสนเรื่องเซตว่าง'} value={prompt} onChange={e => { setPrompt(e.target.value); clearNotices() }} />
+        <Textarea id="ai-question" ref={questionBox} disabled={busy} rows={latest ? 2 : showPrompts ? 3 : 4} maxLength={maxPromptLength} placeholder={latest ? 'เช่น ขอแนวทางแก้ไขปัญหานี้ที่ทำได้ในสัปดาห์หน้า' : placeholders[task]} value={prompt} onChange={e => { setPrompt(e.target.value); clearNotices() }} />
         <p className="text-xs leading-relaxed text-muted-foreground">เมื่อกดส่ง Google Gemini จะได้รับข้อความ{workspace && ' ระดับชั้น สัปดาห์ วิชาที่แสดง'} และบทสนทนาล่าสุดไม่เกิน {maxTurns} รอบ รวมคำตอบที่แก้ไข ปิดหน้าต่างเพื่อล้างบทสนทนา กรุณาเว้นข้อมูลส่วนตัวของผู้เรียน</p>
       </div>
     </>}
