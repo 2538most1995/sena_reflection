@@ -5,6 +5,7 @@ namespace App\Http\Controllers;
 use App\Services\TeachingAssistant;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Http\Request;
+use Illuminate\Validation\Rule;
 
 class TeachingAssistantController extends Controller
 {
@@ -30,11 +31,16 @@ class TeachingAssistantController extends Controller
     public function configure(Request $request, TeachingAssistant $assistant): JsonResponse
     {
         abort_unless($request->user()->isDistrict(), 403);
-        $input = $request->validate(['key' => ['required', 'string', 'regex:/^[A-Za-z0-9._-]{20,256}$/D']], [
+        $input = $request->validate([
+            'key' => ['required', 'string', 'regex:/^[A-Za-z0-9._-]{20,256}$/D'],
+            'model' => ['sometimes', 'required', 'string', Rule::in(TeachingAssistant::MODELS)],
+        ], [
+            'model.*' => 'กรุณาเลือกโมเดล Gemini ที่รองรับ',
             'key.*' => 'กรุณาตรวจสอบรูปแบบ API Key',
         ]);
-        $assistant->configure($input['key']);
+        $model = $input['model'] ?? TeachingAssistant::DEFAULT_MODEL;
+        $assistant->configure($input['key'], $model);
 
-        return response()->json(['message' => 'ทดสอบและบันทึกคีย์ Gemini สำเร็จแล้ว'])->header('Cache-Control', 'no-store');
+        return response()->json(['message' => 'ทดสอบและบันทึกคีย์ Gemini สำเร็จแล้ว', 'model' => $model])->header('Cache-Control', 'no-store');
     }
 }

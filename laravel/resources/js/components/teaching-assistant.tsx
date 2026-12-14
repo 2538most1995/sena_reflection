@@ -76,6 +76,7 @@ function AssistantPanel({ workspace, admin, busy, setBusy, close }: {
   const [error, setError] = useState('')
   const [feedback, setFeedback] = useState('')
   const [settings, setSettings] = useState(admin)
+  const [model, setModel] = useState('gemini-flash-lite-latest')
   const keyInput = useRef<HTMLInputElement>(null)
   const responseBox = useRef<HTMLDivElement>(null)
   const week = Number(workspace?.scope.week) || undefined
@@ -116,10 +117,10 @@ function AssistantPanel({ workspace, admin, busy, setBusy, close }: {
     if (settings) {
       const key = keyInput.current?.value.trim()
       if (!key) throw new Error('กรุณากรอก API Key')
-      const data = await send('/admin/teaching-assistant', { key })
+      const data = await send('/admin/teaching-assistant', { key, model })
       if (keyInput.current) keyInput.current.value = ''
       setSettings(false)
-      setFeedback(data.message)
+      setFeedback(data.message + (data.model === 'gemini-flash-lite-latest' ? ' · Flash-Lite' : ' · Flash'))
       return
     }
     if (!prompt.trim()) throw new Error('กรุณาพิมพ์คำถามหรือบันทึกสั้น ๆ')
@@ -135,10 +136,16 @@ function AssistantPanel({ workspace, admin, busy, setBusy, close }: {
       {settings ? <><Sparkle size={16} />ถามผู้ช่วย AI</> : <><Key size={16} />ตั้งค่าคีย์ Gemini</>}
     </Button>}
     {settings ? <>
+      <label className="grid gap-2 text-sm font-semibold">โมเดลที่ต้องการทดสอบและใช้ทั้งอำเภอ
+        <NativeSelect disabled={busy} value={model} onChange={event => { setModel(event.target.value); setError('') }}>
+          <option value="gemini-flash-lite-latest">Gemini Flash-Lite (แนะนำ)</option>
+          <option value="gemini-flash-latest">Gemini Flash</option>
+        </NativeSelect>
+      </label>
       <label className="grid gap-2 text-sm font-semibold">Gemini API Key สำหรับทั้งอำเภอ
         <Input ref={keyInput} type="password" disabled={busy} autoComplete="new-password" maxLength={256} placeholder="วางคีย์ใหม่ที่นี่" />
       </label>
-      <p className="text-xs leading-relaxed text-muted-foreground">ระบบจะส่งคำทดสอบสั้น ๆ ไปยัง Gemini เมื่อเชื่อมต่อสำเร็จจึงเข้ารหัสและบันทึกคีย์ใหม่แทนคีย์เดิมบนเซิร์ฟเวอร์</p>
+      <p className="text-xs leading-relaxed text-muted-foreground">ระบบจะทดสอบให้โมเดลที่เลือกตอบข้อความสั้น ๆ เมื่อได้รับคำตอบแล้วจึงบันทึกโมเดลและคีย์แบบเข้ารหัส หากทดสอบไม่ผ่านจะคงค่าเดิมไว้</p>
     </> : <>
       {workspace && <>
         <p className="rounded-lg bg-muted px-3 py-2 text-sm [overflow-wrap:anywhere]">{context}</p>

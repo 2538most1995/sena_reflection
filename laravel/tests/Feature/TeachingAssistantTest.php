@@ -5,6 +5,7 @@ namespace Tests\Feature;
 use App\Models\User;
 use Illuminate\Foundation\Testing\RefreshDatabase;
 use Illuminate\Http\Client\Request;
+use Illuminate\Support\Facades\Crypt;
 use Illuminate\Support\Facades\Http;
 use Illuminate\Support\Facades\Storage;
 use PHPUnit\Framework\Attributes\TestWith;
@@ -54,7 +55,7 @@ class TeachingAssistantTest extends TestCase
             'url' => 'https://example.invalid', 'key' => 'ignored',
         ])->assertOk()->assertExactJson(['answer' => 'กิจกรรมการเรียนรู้']);
 
-        Http::assertSent(fn (Request $request) => $request->url() === 'https://generativelanguage.googleapis.com/v1beta/models/gemini-flash-latest:generateContent'
+        Http::assertSent(fn (Request $request) => $request->url() === 'https://generativelanguage.googleapis.com/v1beta/models/gemini-flash-lite-latest:generateContent'
             && $request->hasHeader('X-goog-api-key', self::KEY)
             && $request['contents'][0]['parts'][0]['text'] === "ระดับชั้น มัธยมศึกษาตอนปลาย\nสัปดาห์ที่ 3\nรายวิชา คณิตศาสตร์\nผู้เรียนแยกประเภทเซตได้"
             && str_contains($request['systemInstruction']['parts'][0]['text'], 'ผลการจัดการเรียนรู้')
@@ -75,10 +76,51 @@ class TeachingAssistantTest extends TestCase
         $this->assertTrue(Http::recorded()->last()[0]->hasHeader('X-goog-api-key', self::KEY));
     }
 
+    public function test_selected_model_is_used_for_verification_and_teacher_requests(): void
+    {
+        Http::fake(['*' => Http::response(self::RESPONSE)]);
+        $this->actingAs($this->user('district'))->postJson(route('teaching-assistant.configure'), [
+            'key' => self::KEY, 'model' => 'gemini-flash-latest',
+        ])->assertOk()->assertJsonPath('model', 'gemini-flash-latest');
+        $this->actingAs($this->user('tambon'))->postJson(route('teaching-assistant.ask'), [
+            ...self::QUESTION, 'model' => 'gemini-flash-lite-latest',
+        ])->assertOk();
+        Http::assertSentCount(2);
+        foreach (Http::recorded() as [$request]) {
+            $this->assertSame('https://generativelanguage.googleapis.com/v1beta/models/gemini-flash-latest:generateContent', $request->url());
+        }
+    }
+
+    public function test_legacy_encrypted_key_can_generate_with_flash_lite(): void
+    {
+        Storage::disk('local')->put('integrations/gemini.enc', Crypt::encryptString(self::KEY));
+        Http::fake(['*' => Http::response(self::RESPONSE)]);
+        $this->actingAs($this->user('tambon'))->postJson(route('teaching-assistant.ask'), self::QUESTION)->assertOk();
+        Http::assertSent(fn (Request $r) => $r->hasHeader('X-goog-api-key', self::KEY)
+            && str_ends_with($r->url(), '/gemini-flash-lite-latest:generateContent'));
+    }
+
+    #[TestWith([28, 'ตอบไม่ทันเวลา'])]
+    #[TestWith([60, 'TLS'])]
+    #[TestWith([6, 'DNS'])]
+    #[TestWith([7, 'HTTPS'])]
+    public function test_connection_failure_returns_specific_503_and_preserves_existing_key(int $errno, string $reason): void
+    {
+        $original = Crypt::encryptString('original-credential');
+        Storage::disk('local')->put('integrations/gemini.enc', $original);
+        Http::fake(['*' => Http::failedConnection("cURL error $errno: private details")]);
+        $this->actingAs($this->user('district'))->postJson(route('teaching-assistant.configure'), [
+            'key' => self::KEY, 'model' => 'gemini-flash-latest',
+        ])->assertStatus(503)->assertDontSee('private details')->assertDontSee(self::KEY)
+            ->assertJsonPath('message', fn ($message) => str_contains($message, $reason));
+        $this->assertSame($original, Storage::disk('local')->get('integrations/gemini.enc'));
+    }
+
     public function test_invalid_inputs_do_not_consume_quota(): void
     {
         $this->actingAs($this->user('district'));
         $this->postJson(route('teaching-assistant.configure'), ['key' => ' '])->assertUnprocessable();
+        $this->postJson(route('teaching-assistant.configure'), ['key' => self::KEY, 'model' => 'unknown'])->assertJsonValidationErrors('model');
         $this->postJson(route('teaching-assistant.ask'), ['prompt' => str_repeat('ก', 3001), 'task' => 'unknown', 'week' => 25, 'level' => '4'])
             ->assertUnprocessable()->assertJsonValidationErrors(['prompt', 'task', 'level', 'week']);
         Http::assertNothingSent();
