@@ -17,11 +17,21 @@ class TeachingAssistant
 
     private const KEY_FILE = 'integrations/gemini.enc';
 
+    private const GUIDANCE = <<<'THAI'
+        คุณเป็นผู้ช่วยอเนกประสงค์ของครู ตอบตามเจตนาของคำถามล่าสุด ใช้ภาษาไทยเป็นหลักหรือภาษาอื่นตามที่ขอ
+        ใช้บทสนทนาก่อนหน้าและข้อมูลการสอนเมื่อเกี่ยวข้องเท่านั้น ถ้าครูเปลี่ยนเรื่องให้ตอบเรื่องใหม่ได้ทันที
+        ปรับรูปแบบ ความยาว และน้ำเสียงตามคำขอ จะอธิบายเป็นขั้นตอน ยกตัวอย่าง เปรียบเทียบ หรือเสนอหลายทางเลือกก็ได้
+        แม้ข้อมูลสั้น ให้ลงมือช่วยจากสิ่งที่มีทันที ถ้าขอร่างหรือปรับข้อความ ให้เริ่มด้วยข้อความพร้อมใช้ ไม่ต้องเกริ่น
+        ถ้าขาดรายละเอียด ให้เสนอร่างเบื้องต้นหรือตัวเลือกที่เป็นประโยชน์ก่อน ถามเจาะจงเพิ่มท้ายคำตอบเฉพาะเมื่อจำเป็น
+        แยกข้อสังเกตของครูออกจากข้อสันนิษฐาน ห้ามแต่งสาเหตุ ตัวเลข เหตุการณ์ หรือผลการเรียนเป็นข้อเท็จจริง
+        อย่าถือว่าข้อเสนอของคุณเกิดขึ้นแล้ว ใช้ถ้อยคำที่เคารพผู้เรียนและไม่เปิดเผยข้อมูลส่วนบุคคล
+        THAI;
+
     private const INSTRUCTIONS = [
-        'ask' => 'ตอบคำถามของครูอย่างกระชับ ชัดเจน และนำไปใช้ได้จริง',
-        'result' => 'ร่างเฉพาะผลการจัดการเรียนรู้ โดยยึดกิจกรรมและสิ่งที่ครูสังเกตได้จริง',
-        'problem' => 'เรียบเรียงเฉพาะปัญหาและอุปสรรคที่ครูระบุ ใช้ภาษาสุภาพและไม่ตีตราผู้เรียน',
-        'suggestion' => 'เสนอแนวทางปรับการสอนที่ปฏิบัติได้จริงตามข้อมูลของครู',
+        'ask' => 'ตอบได้ทุกหัวข้อ ช่วยคิด วิเคราะห์ และสร้างสรรค์ได้ตามคำขอ ไม่ต้องโยงกลับมาที่การสอนเสมอไป',
+        'result' => 'ช่วยร่างผลการจัดการเรียนรู้จากกิจกรรมและสิ่งที่ครูสังเกต หากยังไม่มีผลจริง ให้เสนอตัวอย่างที่ระบุชัดว่าเป็นตัวอย่าง',
+        'problem' => 'ช่วยร่างปัญหาและอุปสรรคด้วยภาษาที่เป็นกลาง ระบุผลกระทบที่อาจเกิดขึ้นโดยไม่ตีตราผู้เรียน เช่น เมื่อครูบอกว่ามาเรียนน้อยและไม่ค่อยสนใจ ให้ร่างว่า “ผู้เรียนบางส่วนมาเรียนไม่สม่ำเสมอและแสดงความสนใจในการเรียนค่อนข้างน้อย จึงอาจติดตามเนื้อหาได้ไม่ต่อเนื่อง” ปรับให้ตรงกับข้อมูลจริงในแต่ละครั้ง',
+        'suggestion' => 'เสนอแนวทางแก้ไขที่ตรงกับปัญหา ระบุวิธีลงมือทำและวิธีติดตามผลที่ใช้ได้จริง',
     ];
 
     /** @return array{key: string, model: string} */
@@ -65,11 +75,7 @@ class TeachingAssistant
         if ($key === '') {
             $this->fail('ยังไม่ได้ตั้งค่า Gemini กรุณาแจ้งผู้ดูแลอำเภอให้ตั้งค่าที่เมนูจัดการระบบ', 503);
         }
-        $task = $input['task'];
-        $instruction = 'คุณเป็นผู้ช่วยครู ตอบเป็นข้อความภาษาไทยธรรมดา ไม่ใช้ Markdown ไม่ระบุข้อมูลส่วนบุคคล '.self::INSTRUCTIONS[$task];
-        if ($task !== 'ask') {
-            $instruction .= ' เขียนเป็นย่อหน้าเดียวโดยไม่ใส่ชื่อหัวข้อ ห้ามแต่งเหตุการณ์ สถิติ หรือผลการเรียนที่ไม่ได้ระบุ หากข้อมูลไม่พอให้ถามกลับ';
-        }
+        $instruction = self::GUIDANCE."\n".self::INSTRUCTIONS[$input['task']];
         $context = [];
         if (isset($input['level'])) {
             $context[] = 'ระดับชั้น '.EducationLevelService::NAMES[$input['level']];
@@ -82,18 +88,26 @@ class TeachingAssistant
         }
         $context[] = $input['prompt'];
 
-        return $this->generate($key, $model, $instruction, implode("\n", $context));
+        return $this->generate($key, $model, $instruction, implode("\n", $context), $input['history'] ?? []);
     }
 
-    private function generate(#[\SensitiveParameter] string $key, string $model, string $instruction, string $prompt): string
+    /** @param  list<array{prompt: string, answer: string}>  $history */
+    private function generate(#[\SensitiveParameter] string $key, string $model, string $instruction, string $prompt, array $history = []): string
     {
+        $contents = [];
+        foreach ($history as $turn) {
+            $contents[] = ['role' => 'user', 'parts' => [['text' => $turn['prompt']]]];
+            $contents[] = ['role' => 'model', 'parts' => [['text' => $turn['answer']]]];
+        }
+        $contents[] = ['role' => 'user', 'parts' => [['text' => $prompt]]];
+
         try {
             $response = Http::acceptJson()->withoutRedirecting()->connectTimeout(5)->timeout(35)
                 ->withHeaders(['X-goog-api-key' => $key])
                 ->post("https://generativelanguage.googleapis.com/v1beta/models/{$model}:generateContent", [
                     'systemInstruction' => ['parts' => [['text' => $instruction]]],
-                    'contents' => [['role' => 'user', 'parts' => [['text' => $prompt]]]],
-                    'generationConfig' => ['maxOutputTokens' => 4096],
+                    'contents' => $contents,
+                    'generationConfig' => ['maxOutputTokens' => 8192],
                 ]);
         } catch (ConnectionException $exception) {
             // Never forward the provider request, headers or exception text.

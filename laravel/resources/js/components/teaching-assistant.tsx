@@ -16,6 +16,10 @@ const tasks = {
   problem: 'ปัญหาและอุปสรรค',
   suggestion: 'ข้อเสนอแนะและแนวทางแก้ไข',
 }
+const maxTurns = 6
+const maxPromptLength = 10000
+const followUps = ['ขออีก 3 แบบ', 'ปรับเป็นภาษาทางการ', 'ย่อให้กระชับ', 'ขยายความพร้อมตัวอย่าง']
+type Turn = { task: keyof typeof tasks; prompt: string; answer: string }
 type Field = Exclude<keyof typeof tasks, 'ask'>
 type Workspace = {
   level: LevelCode
@@ -52,7 +56,7 @@ export function TeachingAssistantButton({ workspace, admin = false }: { workspac
     </Dialog.Trigger>
     <Dialog.Portal>
       <Dialog.Overlay className="fixed inset-0 z-50 bg-slate-950/45 backdrop-blur-sm" />
-      <Dialog.Content className="fixed inset-x-2 top-1/2 z-50 mx-auto flex max-h-[92dvh] max-w-xl -translate-y-1/2 flex-col overflow-hidden rounded-2xl border bg-card text-foreground shadow-xl" onInteractOutside={e => e.preventDefault()}>
+      <Dialog.Content className="fixed inset-x-2 top-1/2 z-50 mx-auto flex max-h-[92dvh] max-w-2xl -translate-y-1/2 flex-col overflow-hidden rounded-2xl border bg-card text-foreground shadow-xl" onInteractOutside={e => e.preventDefault()}>
         <div className="flex items-center gap-3 border-b p-4 sm:px-6">
           <span className="rounded-xl bg-violet-500/10 p-2.5 text-violet-600 dark:text-violet-300"><Sparkle size={23} weight="duotone" /></span>
           <div className="flex-1">
@@ -72,7 +76,11 @@ function AssistantPanel({ workspace, admin, busy, setBusy, close }: {
 }) {
   const [task, setTask] = useState<keyof typeof tasks>('ask')
   const [prompt, setPrompt] = useState('')
-  const [answer, setAnswer] = useState('')
+  const [turns, setTurns] = useState<Turn[]>([])
+  const latest = turns[turns.length - 1]
+  const answer = latest?.answer ?? ''
+  const destination = latest?.task !== 'ask' ? latest?.task : undefined
+  const questionBox = useRef<HTMLTextAreaElement>(null)
   const [error, setError] = useState('')
   const [feedback, setFeedback] = useState('')
   const [settings, setSettings] = useState(admin)
@@ -83,15 +91,14 @@ function AssistantPanel({ workspace, admin, busy, setBusy, close }: {
   const level = teachingLevels.find(l => l.code === workspace?.level)
   const context = workspace ? [level?.name, week && `สัปดาห์ที่ ${week}`, workspace.subject].filter(Boolean).join(' · ') : ''
 
-  function reset() {
+  function clearNotices() {
     setError('')
     setFeedback('')
-    setAnswer('')
   }
 
   async function run(action: () => Promise<void>) {
     if (busy) return
-    reset()
+    clearNotices()
     setBusy(true)
     try {
       await action()
@@ -109,7 +116,7 @@ function AssistantPanel({ workspace, admin, busy, setBusy, close }: {
     const rows = calendar.entries.filter(row => row.week === week)
     if (!rows.length) throw new Error('ยังไม่มีหัวข้อในปฏิทินของสัปดาห์นี้ พิมพ์หัวข้อเองได้เลย')
     const text = [prompt.trim(), ...rows.map(row => `${thaiDate(row.date)} · ${row.subject} — ${row.topic}`)].filter(Boolean).join('\n')
-    if (text.length > 3000) throw new Error('ข้อความรวมยาวเกิน 3,000 ตัวอักษร กรุณาเลือกพิมพ์เฉพาะหัวข้อที่ต้องการ')
+    if (text.length > maxPromptLength) throw new Error('ข้อความรวมยาวเกิน 10,000 ตัวอักษร กรุณาเลือกพิมพ์เฉพาะหัวข้อที่ต้องการ')
     setPrompt(text)
   }
 
@@ -124,15 +131,19 @@ function AssistantPanel({ workspace, admin, busy, setBusy, close }: {
       return
     }
     if (!prompt.trim()) throw new Error('กรุณาพิมพ์คำถามหรือบันทึกสั้น ๆ')
+    const previous = turns.filter(turn => turn.answer.trim())
+    const history = previous.map(({ prompt, answer }) => ({ prompt, answer }))
     const data = await send('/teaching-assistant', {
-      task, prompt: prompt.trim(), level: workspace?.level, week, subject: workspace?.subject || undefined,
+      task, prompt: prompt.trim(), history, level: workspace?.level, week, subject: workspace?.subject || undefined,
     })
-    setAnswer(data.answer)
-    requestAnimationFrame(() => responseBox.current?.scrollIntoView({ block: 'nearest' }))
+    const next = { task, prompt: prompt.trim(), answer: data.answer }
+    setTurns([...previous, next].slice(-maxTurns))
+    setPrompt('')
+    requestAnimationFrame(() => responseBox.current?.scrollIntoView({ block: 'start' }))
   }
 
-  return <div className="grid gap-4 overflow-y-auto overscroll-contain p-4 sm:p-6">
-    {admin && <Button type="button" variant="outline" disabled={busy} className="justify-self-start" onClick={() => { reset(); setSettings(!settings) }}>
+  return <div className="grid grid-cols-1 gap-4 overflow-y-auto overscroll-contain p-4 sm:p-6">
+    {admin && <Button type="button" variant="outline" disabled={busy} className="justify-self-start" onClick={() => { clearNotices(); setSettings(!settings) }}>
       {settings ? <><Sparkle size={16} />ถามผู้ช่วย AI</> : <><Key size={16} />ตั้งค่าคีย์ Gemini</>}
     </Button>}
     {settings ? <>
@@ -150,40 +161,72 @@ function AssistantPanel({ workspace, admin, busy, setBusy, close }: {
       {workspace && <>
         <p className="rounded-lg bg-muted px-3 py-2 text-sm [overflow-wrap:anywhere]">{context}</p>
         <label className="grid gap-2 text-sm font-semibold">ให้ AI ช่วยเรื่องใด
-          <NativeSelect value={task} disabled={busy} onChange={e => { reset(); setTask(e.target.value as keyof typeof tasks) }}>
+          <NativeSelect value={task} disabled={busy} onChange={e => { clearNotices(); setTask(e.target.value as keyof typeof tasks) }}>
             {Object.entries(tasks).map(([value, label]) => <option key={value} value={value}>{value === 'ask' ? label : 'ร่าง' + label}</option>)}
           </NativeSelect>
         </label>
       </>}
+      {latest && <>
+        <div ref={responseBox} className="flex scroll-mt-3 flex-wrap items-start justify-between gap-2">
+          {turns.length > 1 ? <details className="min-w-0 flex-1 text-sm">
+            <summary className="cursor-pointer text-muted-foreground">บทสนทนาก่อนหน้า ({turns.length - 1})</summary>
+            <div className="mt-2 grid max-h-56 gap-3 overflow-y-auto whitespace-pre-wrap [overflow-wrap:anywhere]">
+              {turns.slice(0, -1).map((turn, index) => <div key={index} className="border-l-2 pl-3">
+                <p className="font-semibold">{turn.prompt}</p>
+                <p>{turn.answer}</p>
+              </div>)}
+            </div>
+          </details> : <span className="text-xs text-muted-foreground">ถามต่อจากคำตอบนี้ได้เลย</span>}
+          <Button type="button" variant="outline" size="sm" disabled={busy} onClick={() => {
+            setTurns([])
+            setPrompt('')
+            clearNotices()
+            questionBox.current?.focus()
+          }}>เริ่มสนทนาใหม่</Button>
+        </div>
+        <div className="grid min-w-0 grid-cols-1 gap-3 rounded-xl border border-violet-400/40 bg-violet-500/5 p-3">
+          <p className="max-h-24 overflow-y-auto whitespace-pre-wrap text-sm [overflow-wrap:anywhere]">{latest.prompt}</p>
+          <div className="flex flex-wrap items-center justify-between gap-1">
+            <label htmlFor="ai-answer" className="text-sm font-semibold">คำตอบที่แก้ไขได้</label>
+            {destination && <span className="text-xs text-muted-foreground">{tasks[destination]}</span>}
+          </div>
+          <Textarea id="ai-answer" className="bg-card font-normal" rows={6} maxLength={32000} readOnly={busy} value={answer} onChange={e => {
+            setTurns([...turns.slice(0, -1), { ...latest, answer: e.target.value }])
+            clearNotices()
+          }} />
+          <div className="flex flex-wrap gap-2">
+            <Button type="button" variant="outline" disabled={!answer.trim()} onClick={async () => {
+              try { await navigator.clipboard.writeText(answer); setFeedback('คัดลอกแล้ว') }
+              catch { setError('กรุณาเลือกข้อความและคัดลอกด้วยตนเอง') }
+            }}><Copy size={16} />คัดลอก</Button>
+            {workspace && destination && <Button type="button" disabled={busy || !answer.trim()} onClick={() => {
+              if (workspace.append(destination, answer.trim())) close()
+              else setError('ข้อความรวมเกิน 10,000 ตัวอักษร กรุณาย่อคำตอบก่อนนำไปใช้')
+            }}><Plus size={16} />เพิ่มต่อท้ายในบันทึก</Button>}
+          </div>
+        </div>
+        {!prompt && answer.trim() && <div className="flex flex-wrap gap-2">
+          {followUps.map(text => <Button key={text} type="button" size="sm" variant="outline" disabled={busy} onClick={() => {
+            setPrompt(text)
+            clearNotices()
+            questionBox.current?.focus()
+          }}>{text}</Button>)}
+        </div>}
+      </>}
       <div className="grid gap-2">
         <div className="flex flex-wrap items-center justify-between gap-2">
-          <label htmlFor="ai-question" className="text-sm font-semibold">{task === 'ask' ? 'คำถามของคุณ' : 'ข้อมูลจากการสอนจริง'}</label>
+          <label htmlFor="ai-question" className="text-sm font-semibold">{latest ? 'ถามต่อหรือขอปรับคำตอบ' : task === 'ask' ? 'คำถามของคุณ' : 'ข้อมูลที่อยากให้ช่วยร่าง'}</label>
           {workspace && week && <Button type="button" disabled={busy} size="sm" variant="outline" onClick={() => void run(addTopics)}>
             <CalendarDots size={16} />เพิ่มหัวข้อจากปฏิทิน
           </Button>}
         </div>
-        <Textarea id="ai-question" disabled={busy} rows={4} maxLength={3000} placeholder={task === 'ask' ? 'เช่น ช่วยออกแบบกิจกรรมสอนเรื่องเซต โดยใช้สิ่งของในห้องเรียน' : 'เช่น ผู้เรียนแยกประเภทของเซตได้ แต่ยังสับสนเรื่องเซตว่าง'} value={prompt} onChange={e => { setPrompt(e.target.value); reset() }} />
-        <p className="text-xs leading-relaxed text-muted-foreground">เมื่อกดส่ง ระบบจะส่งข้อความ{workspace && 'พร้อมระดับชั้น สัปดาห์ และวิชาที่แสดง'}ไปยัง Google Gemini กรุณาเว้นชื่อและข้อมูลส่วนตัวของผู้เรียน</p>
+        <Textarea id="ai-question" ref={questionBox} disabled={busy} rows={latest ? 2 : 4} maxLength={maxPromptLength} placeholder={latest ? 'เช่น ขอแนวทางแก้ไขปัญหานี้ที่ทำได้ในสัปดาห์หน้า' : task === 'ask' ? 'เช่น ช่วยออกแบบกิจกรรมสอนเรื่องเซต โดยใช้สิ่งของในห้องเรียน' : 'เช่น ผู้เรียนแยกประเภทของเซตได้ แต่ยังสับสนเรื่องเซตว่าง'} value={prompt} onChange={e => { setPrompt(e.target.value); clearNotices() }} />
+        <p className="text-xs leading-relaxed text-muted-foreground">เมื่อกดส่ง Google Gemini จะได้รับข้อความ{workspace && ' ระดับชั้น สัปดาห์ วิชาที่แสดง'} และบทสนทนาล่าสุดไม่เกิน {maxTurns} รอบ รวมคำตอบที่แก้ไข ปิดหน้าต่างเพื่อล้างบทสนทนา กรุณาเว้นข้อมูลส่วนตัวของผู้เรียน</p>
       </div>
     </>}
     <Button type="button" disabled={busy} className="bg-violet-600 text-white hover:bg-violet-700" onClick={() => void run(submit)}>
       <PaperPlaneTilt weight="bold" size={17} />{busy ? 'กำลังดำเนินการ…' : settings ? 'ทดสอบและบันทึกคีย์' : 'ส่งให้ผู้ช่วย AI'}
     </Button>
-    {answer && <div ref={responseBox} className="grid min-w-0 gap-3 rounded-xl border border-violet-400/40 bg-violet-500/5 p-3">
-      <label className="grid gap-2 text-sm font-semibold">คำตอบที่แก้ไขได้
-        <Textarea className="bg-card font-normal" rows={7} value={answer} onChange={e => { setAnswer(e.target.value); setFeedback(''); setError('') }} />
-      </label>
-      <div className="flex flex-wrap gap-2">
-        <Button type="button" variant="outline" disabled={!answer.trim()} onClick={async () => {
-          try { await navigator.clipboard.writeText(answer); setFeedback('คัดลอกแล้ว') }
-          catch { setError('กรุณาเลือกข้อความและคัดลอกด้วยตนเอง') }
-        }}><Copy size={16} />คัดลอก</Button>
-        {workspace && task !== 'ask' && <Button type="button" disabled={!answer.trim()} onClick={() => {
-          if (workspace.append(task, answer.trim())) close()
-          else setError('ข้อความรวมเกิน 10,000 ตัวอักษร กรุณาย่อคำตอบก่อนนำไปใช้')
-        }}><Plus size={16} />เพิ่มต่อท้ายในบันทึก</Button>}
-      </div>
-    </div>}
     {error && <p role="alert" className="text-sm text-destructive">{error}</p>}
     {feedback && <p role="status" className="text-sm text-emerald-700 dark:text-emerald-300">{feedback}</p>}
   </div>

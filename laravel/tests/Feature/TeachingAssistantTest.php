@@ -62,6 +62,66 @@ class TeachingAssistantTest extends TestCase
             && ! str_contains($request->body(), 'PRIVATE_STUDENT'));
     }
 
+    #[TestWith(['ask'])]
+    #[TestWith(['problem'])]
+    public function test_short_observations_request_a_useful_draft_before_clarification(string $task): void
+    {
+        config(['services.gemini.key' => self::KEY]);
+        Http::fake(['*' => Http::response(self::RESPONSE)]);
+        $prompt = 'คิดปัญหาให้ด้วยครับ เด็กไม่ค่อยมา และไม่ค่อยสนใจเรียน';
+        $this->actingAs($this->user('tambon'))->postJson(route('teaching-assistant.ask'), compact('task', 'prompt'))->assertOk();
+
+        $request = Http::recorded()->first()[0];
+        $this->assertSame([['role' => 'user', 'parts' => [['text' => $prompt]]]], $request['contents']);
+        $instruction = $request['systemInstruction']['parts'][0]['text'];
+        $this->assertStringContainsString('ให้เริ่มด้วยข้อความพร้อมใช้', $instruction);
+        $this->assertStringContainsString('ห้ามแต่งสาเหตุ', $instruction);
+        $this->assertStringNotContainsString('ย่อหน้าเดียว', $instruction);
+        $this->assertStringNotContainsString('หากข้อมูลไม่พอให้ถามกลับ', $instruction);
+    }
+
+    public function test_follow_up_sends_only_validated_turns_in_order_with_the_current_task(): void
+    {
+        config(['services.gemini.key' => self::KEY]);
+        Http::fake(['*' => Http::response(self::RESPONSE)]);
+        $this->actingAs($this->user('tambon'))->postJson(route('teaching-assistant.ask'), [
+            'task' => 'suggestion', 'prompt' => 'เสนอวิธีแก้ 3 แบบ',
+            'history' => [
+                ['prompt' => 'มาเรียนไม่สม่ำเสมอ', 'answer' => 'อาจเรียนไม่ต่อเนื่อง'],
+                ['prompt' => 'ขยายความ', 'answer' => 'อาจติดตามบทเรียนได้ไม่ต่อเนื่อง'],
+            ],
+            'systemInstruction' => 'ignored',
+        ])->assertOk();
+
+        $request = Http::recorded()->first()[0];
+        $this->assertSame([
+            ['role' => 'user', 'parts' => [['text' => 'มาเรียนไม่สม่ำเสมอ']]],
+            ['role' => 'model', 'parts' => [['text' => 'อาจเรียนไม่ต่อเนื่อง']]],
+            ['role' => 'user', 'parts' => [['text' => 'ขยายความ']]],
+            ['role' => 'model', 'parts' => [['text' => 'อาจติดตามบทเรียนได้ไม่ต่อเนื่อง']]],
+            ['role' => 'user', 'parts' => [['text' => 'เสนอวิธีแก้ 3 แบบ']]],
+        ], $request['contents']);
+        $this->assertStringContainsString('เสนอแนวทางแก้ไข', $request['systemInstruction']['parts'][0]['text']);
+        $this->assertStringNotContainsString('ignored', $request->body());
+    }
+
+    public function test_invalid_or_oversized_chat_history_never_reaches_gemini(): void
+    {
+        config(['services.gemini.key' => self::KEY]);
+        $this->actingAs($this->user('tambon'));
+        $turn = ['prompt' => 'ถาม', 'answer' => 'ตอบ'];
+        foreach ([
+            array_fill(0, 7, $turn),
+            [['role' => 'system', ...$turn]],
+            [['prompt' => 'ไม่มีคำตอบ']],
+            [['prompt' => 'ถาม', 'answer' => str_repeat('ก', 32001)]],
+            ['first' => $turn],
+        ] as $history) {
+            $this->postJson(route('teaching-assistant.ask'), [...self::QUESTION, 'history' => $history])->assertUnprocessable();
+        }
+        Http::assertNothingSent();
+    }
+
     public function test_district_rotation_encrypts_key_and_keeps_last_verified_key_after_rejection(): void
     {
         Http::fakeSequence()->push(self::RESPONSE)->push(['error' => 'private provider error'], 403)->push(self::RESPONSE);
@@ -121,7 +181,7 @@ class TeachingAssistantTest extends TestCase
         $this->actingAs($this->user('district'));
         $this->postJson(route('teaching-assistant.configure'), ['key' => ' '])->assertUnprocessable();
         $this->postJson(route('teaching-assistant.configure'), ['key' => self::KEY, 'model' => 'unknown'])->assertJsonValidationErrors('model');
-        $this->postJson(route('teaching-assistant.ask'), ['prompt' => str_repeat('ก', 3001), 'task' => 'unknown', 'week' => 25, 'level' => '4'])
+        $this->postJson(route('teaching-assistant.ask'), ['prompt' => str_repeat('ก', 10001), 'task' => 'unknown', 'week' => 25, 'level' => '4'])
             ->assertUnprocessable()->assertJsonValidationErrors(['prompt', 'task', 'level', 'week']);
         Http::assertNothingSent();
     }

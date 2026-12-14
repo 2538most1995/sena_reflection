@@ -13,12 +13,17 @@ class TeachingAssistantController extends Controller
     {
         $input = $request->validate([
             'task' => ['required', 'in:ask,result,problem,suggestion'],
-            'prompt' => ['required', 'string', 'max:3000'],
+            'prompt' => ['required', 'string', 'max:10000'],
+            'history' => ['sometimes', 'array', 'list', 'max:6'],
+            'history.*' => ['array:prompt,answer'],
+            'history.*.prompt' => ['required', 'string', 'max:10000'],
+            'history.*.answer' => ['required', 'string', 'max:32000'],
             'level' => ['nullable', 'string', 'in:1,2,3'],
             'week' => ['nullable', 'integer', 'between:1,20'],
             'subject' => ['nullable', 'string', 'max:150'],
         ], [
-            'prompt.*' => 'กรุณาระบุคำถามหรือข้อมูลการสอนไม่เกิน 3,000 ตัวอักษร',
+            'prompt.*' => 'กรุณาระบุคำถามหรือข้อมูลการสอนไม่เกิน 10,000 ตัวอักษร',
+            'history.*' => 'ประวัติการสนทนาไม่ถูกต้อง กรุณาเริ่มบทสนทนาใหม่',
             'task.*' => 'กรุณาเลือกงานที่ต้องการให้ AI ช่วย',
             'level.*' => 'กรุณาตรวจสอบระดับชั้น',
             'week.*' => 'กรุณาเลือกสัปดาห์ที่ 1–20',
