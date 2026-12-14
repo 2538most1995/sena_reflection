@@ -1,3 +1,4 @@
+import { TeachingAssistantButton } from '@/components/teaching-assistant'
 import { TeachingCalendarButton } from '@/components/teaching-calendar'
 import { ArrowClockwise, BookOpen, CaretDown, CaretUp, Check, Database, MagnifyingGlass, NotePencil, UsersThree, WarningCircle, X } from '@phosphor-icons/react'
 import { useEffect, useMemo, useRef, useState } from 'react'
@@ -170,7 +171,18 @@ export function TeachingDetailsForm({
           </div>
         </div>
         <div className="flex w-full flex-wrap items-center gap-3 sm:w-auto">
-          <TeachingCalendarButton level={levelCode} year={scope.year} semester={scope.semester} week={scope.week} />
+          <div className="grid w-full grid-cols-2 gap-2 sm:flex sm:w-auto">
+            <TeachingCalendarButton level={levelCode} year={scope.year} semester={scope.semester} week={scope.week} />
+            <TeachingAssistantButton workspace={{
+              scope, level: levelCode, subject: value.subject,
+              append: (field, text) => {
+                const combined = [value[field], text].filter(Boolean).join('\n')
+                if (combined.length > 10000) return false
+                onChange({ ...value, [field]: combined })
+                return true
+              },
+            }} />
+          </div>
           <Badge variant="outline" className="gap-1.5 px-3 py-1"><Database size={14} weight="duotone" className="text-primary" />{sourceLabel}{value.attendance.length > 0 && value.attendance_term ? ` · ${value.attendance_term}` : ''}</Badge>
         </div>
       </div>

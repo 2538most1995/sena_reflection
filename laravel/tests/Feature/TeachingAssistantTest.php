@@ -1,0 +1,109 @@
+<?php
+
+namespace Tests\Feature;
+
+use App\Models\User;
+use Illuminate\Foundation\Testing\RefreshDatabase;
+use Illuminate\Http\Client\Request;
+use Illuminate\Support\Facades\Http;
+use Illuminate\Support\Facades\Storage;
+use PHPUnit\Framework\Attributes\TestWith;
+use Tests\TestCase;
+
+class TeachingAssistantTest extends TestCase
+{
+    use RefreshDatabase;
+
+    private const KEY = 'example-gemini-key-for-tests-only';
+
+    private const QUESTION = ['task' => 'ask', 'prompt' => 'อธิบายเรื่องเซต'];
+
+    private const RESPONSE = ['candidates' => [[
+        'finishReason' => 'STOP',
+        'content' => ['parts' => [['thought' => true, 'text' => 'hidden'], ['text' => 'กิจกรรม'], ['text' => 'การเรียนรู้']]],
+    ]]];
+
+    protected function setUp(): void
+    {
+        parent::setUp();
+        Http::preventStrayRequests();
+        Storage::fake('local');
+        config(['services.gemini.key' => null]);
+    }
+
+    private function user(string $role): User
+    {
+        return User::create(['id' => $role, 'username' => $role, 'name' => 'ผู้ทดสอบ', 'password' => 'secret', 'role' => $role]);
+    }
+
+    public function test_guests_cannot_ask_and_teachers_cannot_rotate_keys(): void
+    {
+        $this->postJson(route('teaching-assistant.ask'), self::QUESTION)->assertUnauthorized();
+        $this->actingAs($this->user('tambon'))->postJson(route('teaching-assistant.configure'), ['key' => self::KEY])->assertForbidden();
+        $this->postJson(route('teaching-assistant.ask'), self::QUESTION)->assertStatus(503);
+        Http::assertNothingSent();
+    }
+
+    public function test_teacher_sends_only_question_and_displayed_context_to_the_fixed_model(): void
+    {
+        Http::fake(['*' => Http::response(self::RESPONSE)]);
+        config(['services.gemini.key' => self::KEY]);
+        $this->actingAs($this->user('tambon'))->postJson(route('teaching-assistant.ask'), [
+            'task' => 'result', 'prompt' => 'ผู้เรียนแยกประเภทเซตได้', 'level' => '3', 'week' => 3,
+            'subject' => 'คณิตศาสตร์', 'attendance' => [['name' => 'PRIVATE_STUDENT']],
+            'url' => 'https://example.invalid', 'key' => 'ignored',
+        ])->assertOk()->assertExactJson(['answer' => 'กิจกรรมการเรียนรู้']);
+
+        Http::assertSent(fn (Request $request) => $request->url() === 'https://generativelanguage.googleapis.com/v1beta/models/gemini-flash-latest:generateContent'
+            && $request->hasHeader('X-goog-api-key', self::KEY)
+            && $request['contents'][0]['parts'][0]['text'] === "ระดับชั้น มัธยมศึกษาตอนปลาย\nสัปดาห์ที่ 3\nรายวิชา คณิตศาสตร์\nผู้เรียนแยกประเภทเซตได้"
+            && str_contains($request['systemInstruction']['parts'][0]['text'], 'ผลการจัดการเรียนรู้')
+            && ! str_contains($request->body(), 'PRIVATE_STUDENT'));
+    }
+
+    public function test_district_rotation_encrypts_key_and_keeps_last_verified_key_after_rejection(): void
+    {
+        Http::fakeSequence()->push(self::RESPONSE)->push(['error' => 'private provider error'], 403)->push(self::RESPONSE);
+        $this->actingAs($this->user('district'));
+        $url = route('teaching-assistant.configure');
+        $this->postJson($url, ['key' => self::KEY])->assertOk()->assertDontSee(self::KEY);
+        $encrypted = Storage::disk('local')->get('integrations/gemini.enc');
+        $this->assertNotEmpty($encrypted);
+        $this->assertStringNotContainsString(self::KEY, $encrypted);
+        $this->postJson($url, ['key' => 'rejected-key-for-tests-only'])->assertStatus(502)->assertDontSee('private provider error');
+        $this->actingAs($this->user('tambon'))->postJson(route('teaching-assistant.ask'), self::QUESTION)->assertOk();
+        $this->assertTrue(Http::recorded()->last()[0]->hasHeader('X-goog-api-key', self::KEY));
+    }
+
+    public function test_invalid_inputs_do_not_consume_quota(): void
+    {
+        $this->actingAs($this->user('district'));
+        $this->postJson(route('teaching-assistant.configure'), ['key' => ' '])->assertUnprocessable();
+        $this->postJson(route('teaching-assistant.ask'), ['prompt' => str_repeat('ก', 3001), 'task' => 'unknown', 'week' => 25, 'level' => '4'])
+            ->assertUnprocessable()->assertJsonValidationErrors(['prompt', 'task', 'level', 'week']);
+        Http::assertNothingSent();
+    }
+
+    #[TestWith([429, 429])]
+    #[TestWith([500, 502])]
+    #[TestWith([200, 422])]
+    public function test_quota_errors_and_empty_answers_do_not_expose_raw_responses(int $upstream, int $expected): void
+    {
+        config(['services.gemini.key' => self::KEY]);
+        Http::fake(['*' => Http::response(['message' => 'private provider response'], $upstream)]);
+        $this->actingAs($this->user('tambon'))->postJson(route('teaching-assistant.ask'), self::QUESTION)
+            ->assertStatus($expected)->assertDontSee('private provider response')->assertDontSee(self::KEY);
+    }
+
+    public function test_per_user_limit_blocks_ninth_request_before_reaching_gemini(): void
+    {
+        config(['services.gemini.key' => self::KEY]);
+        Http::fake(['*' => Http::response(self::RESPONSE)]);
+        $this->actingAs($this->user('tambon'));
+        for ($n = 0; $n < 8; $n++) {
+            $this->postJson(route('teaching-assistant.ask'), self::QUESTION)->assertOk();
+        }
+        $this->postJson(route('teaching-assistant.ask'), self::QUESTION)->assertTooManyRequests();
+        Http::assertSentCount(8);
+    }
+}

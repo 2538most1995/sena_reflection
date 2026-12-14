@@ -27,6 +27,10 @@ async function requestCalendar<T>(path: string, init?: RequestInit): Promise<T> 
   return data
 }
 
+export function loadTeachingCalendar(scope: Scope, signal?: AbortSignal) {
+  return requestCalendar<Schedule>(`/teaching-calendar?${new URLSearchParams(scope)}`, { signal })
+}
+
 export function TeachingCalendarButton(props: Props) {
   return <Dialog.Root>
     <Dialog.Trigger asChild>
@@ -91,13 +95,12 @@ function CalendarPanel({ scope, week, district, manage, busy, setBusy, reload }:
   const [editing, setEditing] = useState(manage)
   const [error, setError] = useState('')
   const [success, setSuccess] = useState(false)
-  const query = new URLSearchParams(scope).toString()
   useEffect(() => {
     const controller = new AbortController()
-    requestCalendar<Schedule>(`/teaching-calendar?${query}`, { signal: controller.signal })
+    loadTeachingCalendar(scope, controller.signal)
       .then(setCalendar).catch(e => { if (!controller.signal.aborted) setError(e.message) })
     return () => controller.abort()
-  }, [query])
+  }, [scope])
 
   async function upload(file: File, mode: 'preview' | 'publish') {
     if (!calendar || busy) return

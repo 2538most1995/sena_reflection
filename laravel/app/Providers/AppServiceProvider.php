@@ -37,6 +37,10 @@ class AppServiceProvider extends ServiceProvider
             Limit::perMinute(5)->by(strtolower((string) $request->input('username')).'|'.$request->ip()),
         ]);
 
+        RateLimiter::for('teaching-ai', fn (Request $request) => [
+            Limit::perMinute(8)->by('ai:'.$request->user()->id),
+        ]);
+
         RateLimiter::for('exports', fn (Request $request) => [
             Limit::perMinute(3)->by((string) ($request->user()?->id ?? $request->ip())),
         ]);

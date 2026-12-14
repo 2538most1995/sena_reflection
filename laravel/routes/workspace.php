@@ -3,11 +3,15 @@
 use App\Http\Controllers\DraftImageController;
 use App\Http\Controllers\DraftLifecycleController;
 use App\Http\Controllers\RecordCreateController;
+use App\Http\Controllers\TeachingAssistantController;
 use App\Http\Controllers\TeachingCalendarController;
 use App\Http\Controllers\TeachingDraftController;
 use Illuminate\Support\Facades\Route;
 
 Route::middleware('auth')->group(function (): void {
+    Route::post('/teaching-assistant', [TeachingAssistantController::class, 'ask'])->middleware('throttle:teaching-ai')->name('teaching-assistant.ask');
+    Route::post('/admin/teaching-assistant', [TeachingAssistantController::class, 'configure'])->middleware('throttle:teaching-ai')->name('teaching-assistant.configure');
+
     Route::get('/teaching-calendar', [TeachingCalendarController::class, 'show'])->name('teaching-calendar.show');
     Route::get('/admin/teaching-calendar/template/{format}', [TeachingCalendarController::class, 'template'])->whereIn('format', ['json', 'xlsx'])->name('teaching-calendar.template');
     Route::post('/admin/teaching-calendar', [TeachingCalendarController::class, 'upload'])->middleware('throttle:30,1')->name('teaching-calendar.upload');
