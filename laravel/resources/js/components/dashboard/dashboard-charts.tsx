@@ -57,11 +57,9 @@ const LEVEL_META: { match: string; label: string; shortLabel: string; color: str
 
 export function DashboardCharts({
   records,
-  uniqueStudents,
   featuredDraft,
 }: {
   records: RecordRow[]
-  uniqueStudents: number
   featuredDraft?: DashboardChartDraft | null
 }) {
   const weekly = useMemo<WeeklyPoint[]>(() => {
@@ -87,7 +85,7 @@ export function DashboardCharts({
       }))
   }, [records])
 
-  const levels = useMemo<LevelSlice[]>(() => {
+  const { levels, grand, unit } = useMemo(() => {
     const totals = new Map<string, { count: number; students: number; present: number }>()
     for (const record of records) {
       const name = (record.level || '').trim() || 'อื่น ๆ'
@@ -123,12 +121,13 @@ export function DashboardCharts({
     }
     const useStudents = ordered.some((item) => item.students > 0)
     const grand = ordered.reduce((sum, item) => sum + (useStudents ? item.students : item.count), 0)
-    return ordered
+    const levels: LevelSlice[] = ordered
       .filter((item) => (useStudents ? item.students > 0 : item.count > 0) || LEVEL_META.some((m) => m.label === item.label))
       .map((item) => ({
         ...item,
         share: grand > 0 ? ((useStudents ? item.students : item.count) / grand) * 100 : 0,
       }))
+    return { levels, grand, unit: useStudents ? 'คน-ครั้ง' : 'บันทึก' }
   }, [records])
 
   const [hoveredIndex, setHoveredIndex] = useState<number | null>(null)
@@ -226,12 +225,7 @@ export function DashboardCharts({
                 return (
                   <g
                     key={point.week}
-                    tabIndex={0}
-                    role="button"
-                    aria-label={`สัปดาห์ที่ ${point.week} อัตรามาเรียน ${point.rate.toFixed(1)} เปอร์เซ็นต์`}
-                    className="cursor-pointer outline-none"
-                    onMouseEnter={() => setHoveredIndex(index)}
-                    onFocus={() => setHoveredIndex(index)}
+                    onPointerEnter={() => setHoveredIndex(index)}
                   >
                     {isActive && (
                       <line x1={x} x2={x} y1={y + 5} y2="166" stroke="#2563EB" strokeOpacity="0.26" strokeDasharray="3 3" strokeWidth="1.2" />
@@ -267,6 +261,12 @@ export function DashboardCharts({
                 )
               })()}
             </svg>
+            <details className="mt-2 text-xs">
+              <summary className="focus-ring w-fit cursor-pointer rounded py-1.5 font-medium text-primary">ดูตัวเลขรายสัปดาห์</summary>
+              <ul className="grid gap-1.5 py-2">
+                {weekly.map(point => <li key={point.week}>สัปดาห์ที่ {point.week} มาเรียน {number(point.present)} จาก {number(point.total)} คน-ครั้ง ({point.rate.toFixed(1)}%)</li>)}
+              </ul>
+            </details>
           </div>
         ) : (
           <div className="grid min-h-[175px] place-items-center rounded-xl border border-dashed border-border/80 bg-muted/20 px-4 text-center">
@@ -287,14 +287,14 @@ export function DashboardCharts({
               <ChartPieSlice size={16} weight="duotone" />
             </IconBadge>
             <div>
-              <h2 className="text-[13px] font-semibold text-foreground sm:text-sm">สัดส่วนผู้เรียนตามระดับชั้น</h2>
-              <p className="text-[11px] text-muted-foreground">จำแนกตามระดับชั้นที่บันทึกไว้</p>
+              <h2 className="text-[13px] font-semibold text-foreground sm:text-sm">สัดส่วนตามระดับชั้น</h2>
+              <p className="text-[11px] text-muted-foreground">{unit === 'คน-ครั้ง' ? 'รวมยอดผู้เรียนทุกบันทึก คนเดิมนับซ้ำได้' : 'ไม่มีจำนวนผู้เรียน จึงแสดงตามจำนวนบันทึก'}</p>
             </div>
           </div>
 
           <div className="mt-4 flex flex-col items-center gap-4 sm:flex-row">
             <div className="relative grid size-[116px] shrink-0 place-items-center">
-              <svg viewBox="0 0 110 110" className="size-full -rotate-90" role="img" aria-label="กราฟโดนัทแสดงสัดส่วนผู้เรียนตามระดับชั้น">
+              <svg viewBox="0 0 110 110" className="size-full -rotate-90" role="img" aria-label="กราฟโดนัทแสดงสัดส่วนตามระดับชั้น">
                 <circle cx="55" cy="55" r={donutRadius} fill="none" stroke="currentColor" strokeWidth="11" className="text-muted/80" />
                 {donutSegments.map(({ slice, length, dashOffset }) =>
                   length > 0 ? (
@@ -315,9 +315,9 @@ export function DashboardCharts({
               </svg>
               <div className="absolute inset-0 flex flex-col items-center justify-center text-center">
                 <strong className="text-lg font-bold tracking-tight tabular-nums text-foreground">
-                  {number(uniqueStudents)}
+                  {number(grand)}
                 </strong>
-                <span className="text-[10px] text-muted-foreground">คนไม่ซ้ำ</span>
+                <span className="text-[10px] text-muted-foreground">{unit}</span>
               </div>
             </div>
 
@@ -330,7 +330,7 @@ export function DashboardCharts({
                   </span>
                   <span className="shrink-0 tabular-nums font-semibold text-foreground">
                     {slice.share.toFixed(0)}%
-                    <span className="ml-1 text-[10.5px] font-normal text-muted-foreground">({slice.count})</span>
+                    <span className="ml-1 text-[10.5px] font-normal text-muted-foreground">({number(unit === 'คน-ครั้ง' ? slice.students : slice.count)} {unit})</span>
                   </span>
                 </li>
               ))}

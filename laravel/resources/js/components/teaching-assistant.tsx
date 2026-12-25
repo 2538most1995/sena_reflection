@@ -1,6 +1,6 @@
 import * as Dialog from '@radix-ui/react-dialog'
 import { CalendarDots, CaretDown, CaretUp, Copy, Key, Lightbulb, PaperPlaneTilt, Plus, Sparkle, X } from '@phosphor-icons/react'
-import { useRef, useState } from 'react'
+import { useEffect, useRef, useState } from 'react'
 import { loadTeachingCalendar } from '@/components/teaching-calendar'
 import { teachingLevels, type LevelCode } from '@/components/teaching-workspace/types'
 import { Button } from '@/components/ui/button'
@@ -45,7 +45,7 @@ type Workspace = {
   append: (field: Field, text: string) => boolean
 }
 
-async function send(path: string, body: object) {
+async function send(path: string, body: object, signal: AbortSignal) {
   const response = await appFetch(path, {
     method: 'POST',
     headers: {
@@ -53,7 +53,7 @@ async function send(path: string, body: object) {
       'X-CSRF-TOKEN': document.querySelector<HTMLMetaElement>('meta[name="csrf-token"]')?.content || '',
     },
     body: JSON.stringify(body),
-    signal: AbortSignal.timeout(45000),
+    signal,
   })
   if (response.status === 429) throw new Error('ส่งคำขอถี่เกินไปหรือโควตาเต็ม กรุณารอสักครู่แล้วลองใหม่')
   if ([401, 419].includes(response.status)) throw new Error('เซสชันหมดอายุ กรุณาเข้าสู่ระบบใหม่')
@@ -64,8 +64,19 @@ async function send(path: string, body: object) {
 
 export function TeachingAssistantButton({ workspace, admin = false }: { workspace?: Workspace; admin?: boolean }) {
   const [open, setOpen] = useState(false)
-  const [busy, setBusy] = useState(false)
-  return <Dialog.Root open={open} onOpenChange={next => { if (!busy) setOpen(next) }}>
+  const [savingKey, setSavingKey] = useState(false)
+  const [pending, setPending] = useState<Pick<Turn, 'task' | 'prompt'> | null>(null)
+  const current = useRef<AbortController | null>(null)
+  useEffect(() => () => current.current?.abort(), [])
+  function changeOpen(next: boolean) {
+    if (!next && savingKey) return
+    if (!next) {
+      if (current.current) current.current.abort()
+      else setPending(null)
+    }
+    setOpen(next)
+  }
+  return <Dialog.Root open={open} onOpenChange={changeOpen}>
     <Dialog.Trigger asChild>
       <Button type="button" size="lg" className="gap-2 bg-violet-600 px-4 text-sm text-white hover:bg-violet-700">
         <Sparkle weight="fill" size={19} />ผู้ช่วย AI
@@ -80,21 +91,28 @@ export function TeachingAssistantButton({ workspace, admin = false }: { workspac
             <Dialog.Title className="text-lg font-semibold">ผู้ช่วย AI</Dialog.Title>
             <Dialog.Description className="text-xs text-muted-foreground">Google Gemini · ตรวจสอบคำตอบก่อนนำไปใช้</Dialog.Description>
           </div>
-          <Dialog.Close asChild><Button type="button" disabled={busy} variant="ghost" size="icon" aria-label="ปิดผู้ช่วย AI"><X size={20} /></Button></Dialog.Close>
+          <Dialog.Close asChild><Button type="button" disabled={savingKey} variant="ghost" size="icon" aria-label="ปิดผู้ช่วย AI"><X size={20} /></Button></Dialog.Close>
         </div>
-        <AssistantPanel workspace={workspace} admin={admin} busy={busy} setBusy={setBusy} close={() => setOpen(false)} />
+        <AssistantPanel workspace={workspace} admin={admin} current={current} pending={pending} setPending={setPending} setSavingKey={setSavingKey} close={() => changeOpen(false)} />
       </Dialog.Content>
     </Dialog.Portal>
   </Dialog.Root>
 }
 
-function AssistantPanel({ workspace, admin, busy, setBusy, close }: {
-  workspace?: Workspace; admin: boolean; busy: boolean; setBusy: (value: boolean) => void; close: () => void
+function AssistantPanel({ workspace, admin, current, pending, setPending, setSavingKey, close }: {
+  workspace?: Workspace
+  admin: boolean
+  current: { current: AbortController | null }
+  pending: Pick<Turn, 'task' | 'prompt'> | null
+  setPending: (value: Pick<Turn, 'task' | 'prompt'> | null) => void
+  setSavingKey: (value: boolean) => void
+  close: () => void
 }) {
-  const [task, setTask] = useState<Task>('ask')
-  const [prompt, setPrompt] = useState('')
+  const [busy, setBusy] = useState(false)
+  const [task, setTask] = useState<Task>(pending?.task ?? 'ask')
+  const [prompt, setPrompt] = useState(pending?.prompt ?? '')
   const [appliedPrompt, setAppliedPrompt] = useState('')
-  const [showPrompts, setShowPrompts] = useState(true)
+  const [showPrompts, setShowPrompts] = useState(() => !pending && window.matchMedia('(min-width: 640px) and (min-height: 800px)').matches)
   const [promptCategory, setPromptCategory] = useState<PromptCategory>('all')
   const [turns, setTurns] = useState<Turn[]>([])
   const latest = turns[turns.length - 1]
@@ -103,7 +121,7 @@ function AssistantPanel({ workspace, admin, busy, setBusy, close }: {
   const questionBox = useRef<HTMLTextAreaElement>(null)
   const [error, setError] = useState('')
   const [feedback, setFeedback] = useState('')
-  const [settings, setSettings] = useState(admin)
+  const [settings, setSettings] = useState(admin && !pending)
   const [model, setModel] = useState('gemini-flash-lite-latest')
   const keyInput = useRef<HTMLInputElement>(null)
   const responseBox = useRef<HTMLDivElement>(null)
@@ -134,23 +152,36 @@ function AssistantPanel({ workspace, admin, busy, setBusy, close }: {
     requestAnimationFrame(() => questionBox.current?.focus())
   }
 
-  async function run(action: () => Promise<void>) {
-    if (busy) return
+  async function run(action: (signal: AbortSignal) => Promise<void>) {
+    if (busy || (current.current && !current.current.signal.aborted)) return
+    const request = new AbortController()
+    current.current = request
+    const timer = window.setTimeout(() => request.abort(new DOMException('Timeout', 'TimeoutError')), 45000)
     clearNotices()
     setBusy(true)
+    if (settings) setSavingKey(true)
+    else setPending({ task, prompt })
     try {
-      await action()
+      await action(request.signal)
     } catch (e) {
-      setError(e instanceof Error && !(e instanceof TypeError || e instanceof DOMException) ? e.message : 'เชื่อมต่อไม่สำเร็จ กรุณาลองอีกครั้ง')
+      if (request.signal.reason?.name === 'TimeoutError') setError('รอคำตอบนานเกินไป กรุณาลองอีกครั้ง')
+      else if (!request.signal.aborted) setError(e instanceof Error && !(e instanceof TypeError || e instanceof DOMException) ? e.message : 'เชื่อมต่อไม่สำเร็จ กรุณาลองอีกครั้ง')
     } finally {
-      setBusy(false)
+      window.clearTimeout(timer)
+      if (current.current === request) {
+        current.current = null
+        if (!request.signal.aborted || request.signal.reason?.name === 'TimeoutError') setPending(null)
+        setBusy(false)
+        setSavingKey(false)
+      }
     }
   }
 
-  async function addTopics() {
+  async function addTopics(signal: AbortSignal) {
     if (!workspace || !week) return
     const { year, semester } = workspace.scope
-    const calendar = await loadTeachingCalendar({ year, semester, level: workspace.level })
+    const calendar = await loadTeachingCalendar({ year, semester, level: workspace.level }, signal)
+    signal.throwIfAborted()
     const rows = calendar.entries.filter(row => row.week === week)
     if (!rows.length) throw new Error('ยังไม่มีหัวข้อในปฏิทินของสัปดาห์นี้ พิมพ์หัวข้อเองได้เลย')
     const text = [prompt.trim(), ...rows.map(row => `${thaiDate(row.date)} · ${row.subject} — ${row.topic}`)].filter(Boolean).join('\n')
@@ -159,11 +190,12 @@ function AssistantPanel({ workspace, admin, busy, setBusy, close }: {
     setAppliedPrompt('')
   }
 
-  async function submit() {
+  async function submit(signal: AbortSignal) {
     if (settings) {
       const key = keyInput.current?.value.trim()
       if (!key) throw new Error('กรุณากรอก API Key')
-      const data = await send('/admin/teaching-assistant', { key, model })
+      const data = await send('/admin/teaching-assistant', { key, model }, signal)
+      signal.throwIfAborted()
       if (keyInput.current) keyInput.current.value = ''
       setSettings(false)
       setFeedback(data.message + (data.model === 'gemini-flash-lite-latest' ? ' · Flash-Lite' : ' · Flash'))
@@ -174,7 +206,11 @@ function AssistantPanel({ workspace, admin, busy, setBusy, close }: {
     const history = previous.map(({ prompt, answer }) => ({ prompt, answer }))
     const data = await send('/teaching-assistant', {
       task, prompt: prompt.trim(), history, level: workspace?.level, week, subject: workspace?.subject || undefined,
-    })
+    }, signal)
+    signal.throwIfAborted()
+    if (typeof data.answer !== 'string' || !data.answer.trim()) {
+      throw new Error('ผู้ช่วย AI ไม่ได้ส่งข้อความคำตอบกลับมา กรุณาลองส่งคำถามเดิมอีกครั้ง')
+    }
     const next = { task, prompt: prompt.trim(), answer: data.answer }
     setTurns([...previous, next].slice(-maxTurns))
     setPrompt('')
@@ -363,6 +399,7 @@ function AssistantPanel({ workspace, admin, busy, setBusy, close }: {
     <Button type="button" disabled={busy} className="bg-violet-600 text-white hover:bg-violet-700" onClick={() => void run(submit)}>
       <PaperPlaneTilt weight="bold" size={17} />{busy ? 'กำลังดำเนินการ…' : settings ? 'ทดสอบและบันทึกคีย์' : 'ส่งให้ผู้ช่วย AI'}
     </Button>
+    {busy && !settings && <Button type="button" variant="outline" onClick={close}>ยกเลิกการรอและเก็บคำถามไว้</Button>}
     {error && <p role="alert" className="text-sm text-destructive">{error}</p>}
     {feedback && <p role="status" className="text-sm text-emerald-700 dark:text-emerald-300">{feedback}</p>}
   </div>

@@ -19,7 +19,7 @@ type Draft = {
   source_record_id: string | null; last_saved_at: string | null
 }
 const base = '/teaching-drafts'
-const saved = (value: string | null) => value ? new Date(value).toLocaleString('th-TH', { dateStyle: 'medium', timeStyle: 'short' }) : 'ยังไม่ระบุ'
+const saved = (value: string | null) => value ? new Date(value).toLocaleString('th-TH', { dateStyle: 'medium', timeStyle: 'medium' }) : 'ยังไม่ระบุ'
 
 export default function ManageDrafts({ drafts: initial }: { drafts: Draft[] }) {
   const [drafts, setDrafts] = useState(initial)
@@ -62,7 +62,7 @@ export default function ManageDrafts({ drafts: initial }: { drafts: Draft[] }) {
     {drafts.length ? <div className="grid gap-4 md:grid-cols-2">{drafts.map(draft => <article key={draft.id} className="surface-elevated rounded-2xl border border-border/85 bg-card p-5">
       <div className="flex items-start justify-between gap-3"><h2 className="font-semibold text-foreground">สัปดาห์ที่ {draft.scope.week || 'ยังไม่ระบุ'}</h2><Badge variant={draft.status === 'active' ? 'default' : 'warning'}>{draft.status === 'active' ? 'กำลังใช้งาน' : 'พักไว้'}</Badge></div>
       <p className="mt-2 text-sm text-muted-foreground">ภาคเรียน {draft.scope.semester || '—'}/{draft.scope.year || '—'} · {draft.images_count} รูป{draft.source_record_id ? ' · ร่างแก้ไขบันทึกเดิม' : ' · ร่างบันทึกใหม่'}</p>
-      <p className="mt-1 text-xs text-muted-foreground">บันทึกล่าสุด {saved(draft.last_saved_at)}</p>
+      <p className="mt-1 text-xs text-muted-foreground">บันทึกล่าสุด {saved(draft.last_saved_at)} · รหัสร่าง {draft.id.slice(-8)}</p>
       <div className="mt-5 flex flex-wrap gap-2">
         {draft.status === 'active' && <Button asChild size="sm" disabled={busy}><AppLink href={`/records/create?draft=${encodeURIComponent(draft.id)}`} onClick={event => { if (busy) event.preventDefault() }}><FileText size={16} weight="duotone" />เปิดแก้ไข</AppLink></Button>}
         <Button size="sm" variant="outline" disabled={busy} onClick={() => setReview(draft)}>{draft.status === 'active' ? <Pause size={16} /> : <Play size={16} />}{draft.status === 'active' ? 'พักร่าง' : 'นำร่างกลับมาแก้ไข'}</Button>

@@ -5,7 +5,7 @@ import { moveParagraphIndent, paragraphIndentTargets, type IndentKind, type Inde
 import { MM_TO_PX } from '@/lib/document-model'
 import { paragraphIndentPreviewKey } from './document-extensions'
 
-export const HORIZONTAL_RULER_HEIGHT = 36
+export const HORIZONTAL_RULER_HEIGHT = 74
 const labels: Record<IndentKind, string> = { first: 'เยื้องบรรทัดแรก', hanging: 'เยื้องแบบห้อย', left: 'เยื้องซ้ายทั้งย่อหน้า', right: 'เยื้องขวา' }
 type Snapshot = { targets: IndentTarget[]; origin: number; width: number; widths?: Record<number, number> }
 type Gesture = { pointer: number; startX: number; kind: IndentKind; snapshot: Snapshot; doc: Editor['state']['doc']; delta: number; pendingX: number; frame: number }

@@ -1,1 +1,0 @@
-import{d as e,m as t,n,o as r}from"./IconBase.es-eOwtbYpT.js";import{a as i}from"./dist-CNhJK9uV.js";var a=t(e(),1),o=n(),s=(0,a.forwardRef)(({href:e,...t},n)=>{let a=typeof e==`string`?r(e):e&&{...e,url:r(e.url)};return(0,o.jsx)(i,{...t,href:a,ref:n})});s.displayName=`AppLink`;export{s as t};

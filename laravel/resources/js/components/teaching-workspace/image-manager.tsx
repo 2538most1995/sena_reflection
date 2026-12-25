@@ -63,15 +63,15 @@ export function ImageManager({ images, busy, onUpload, onDelete, onReorder }: Pr
             <p className="mt-0.5 text-xs text-muted-foreground">อัปโหลด 0, 2 หรือ 4 รูป แล้วลากหรือใช้ปุ่มลูกศรเพื่อจัดลำดับก่อนลงเอกสาร</p>
           </div>
         </div>
-        <Button type="button" variant="outline" size="sm" className="rounded-xl" disabled={busy || images.length >= 4} onClick={() => inputRef.current?.click()}>
+        <Button type="button" data-workspace-field="images" aria-describedby={!validCount ? 'image-count-error' : undefined} variant="outline" size="sm" className="rounded-xl" disabled={busy || images.length >= 4} onClick={() => inputRef.current?.click()}>
           <UploadSimple size={16} weight="duotone" className="text-primary" />
           เพิ่มรูป
         </Button>
-        <input ref={inputRef} type="file" accept="image/jpeg,image/png,image/webp" multiple className="sr-only" onChange={(event) => addFiles(Array.from(event.target.files || []))} />
+        <input ref={inputRef} type="file" accept="image/jpeg,image/png,image/webp" multiple hidden aria-label="เลือกไฟล์รูปภาพประกอบ" onChange={(event) => addFiles(Array.from(event.target.files || []))} />
       </div>
 
       {!validCount && (
-        <div className="flex items-start gap-2 rounded-xl border border-amber-200/80 bg-amber-50/80 px-3.5 py-2.5 text-xs font-medium text-amber-900 dark:border-amber-900/60 dark:bg-amber-950/40 dark:text-amber-200">
+        <div id="image-count-error" className="flex items-start gap-2 rounded-xl border border-amber-200/80 bg-amber-50/80 px-3.5 py-2.5 text-xs font-medium text-amber-900 dark:border-amber-900/60 dark:bg-amber-950/40 dark:text-amber-200">
           <WarningCircle size={17} weight="duotone" className="mt-0.5 shrink-0" />
           ขณะเป็นร่างเก็บ {images.length} รูปได้ แต่ก่อนยืนยันต้องมี 0, 2 หรือ 4 รูป
         </div>

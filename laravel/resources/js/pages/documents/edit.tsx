@@ -18,8 +18,7 @@ import { appRouter } from '@/lib/app-router'
 import { appUrl } from '@/lib/app-url'
 import { actionAlert } from '@/lib/action-alert'
 import { createDocumentObject, pageDimensions, MM_TO_PX, type DocumentAsset, type DocumentEditorContext, type DocumentObject, type DocumentVersion, type WebDocument } from '@/lib/document-model'
-import { printDocumentInPlace } from '@/lib/document-print'
-import { createDocumentThumbnails, type DocumentPageView } from '@/lib/document-thumbnails'
+import type { DocumentPageView } from '@/lib/document-thumbnails'
 import { constrainObject } from '@/lib/document-layout'
 import { findDocumentText } from '@/lib/document-search'
 import { updateSignature } from '@/lib/document-signatures'
@@ -32,6 +31,40 @@ function plainDocumentText(document: WebDocument): string {
 type Snapshot = Pick<WebDocument, 'title' | 'content' | 'pageSettings' | 'objects'>
 const snapshot = (document: WebDocument): Snapshot => ({ title: document.title, content: document.content, pageSettings: document.pageSettings, objects: document.objects })
 
+function editorLayout() {
+  return window.matchMedia('(max-width: 640px)').matches ? 'phone'
+    : window.matchMedia('(max-width: 1100px)').matches ? 'tablet' : 'desktop'
+}
+
+function useEditorView() {
+  const [layout, setLayout] = useState(editorLayout)
+  const [settings, setSettings] = useState({ ruler: true, grid: false, marks: false })
+  const [desktop, setDesktop] = useState({ thumbnails: true, properties: true })
+  const [panels, setPanels] = useState(() => ({ thumbnails: layout === 'tablet', properties: false }))
+
+  useEffect(() => {
+    const queries = ['(max-width: 640px)', '(max-width: 1100px)'].map(query => window.matchMedia(query))
+    const resize = () => {
+      const next = editorLayout()
+      setLayout(next)
+      setPanels({ thumbnails: next === 'tablet', properties: false })
+    }
+    queries.forEach(query => query.addEventListener('change', resize))
+    return () => queries.forEach(query => query.removeEventListener('change', resize))
+  }, [])
+
+  const view = { ...settings, ...(layout === 'desktop' ? desktop : panels) }
+  function setView(update: EditorView | ((current: EditorView) => EditorView)) {
+    const { thumbnails, properties, ...options } = typeof update === 'function' ? update(view) : update
+    setSettings(options)
+    if (layout === 'desktop') setDesktop({ thumbnails, properties })
+    else if (layout === 'phone' && thumbnails && properties) {
+      setPanels({ thumbnails: !view.thumbnails, properties: !view.properties })
+    } else setPanels({ thumbnails, properties })
+  }
+  return { view, setView }
+}
+
 export default function DocumentEdit({ document: initial, editorContext }: { document: WebDocument; editorContext?: DocumentEditorContext }) {
   const autosave = useDocumentAutosave(initial)
   const doc = autosave.document
@@ -39,7 +72,7 @@ export default function DocumentEdit({ document: initial, editorContext }: { doc
   const [editor, setEditor] = useState<Editor | null>(null)
   const [, selectionTick] = useState(0)
   const [selectedId, setSelectedId] = useState<string | null>(null)
-  const [view, setView] = useState<EditorView>({ ruler: true, grid: false, marks: false, thumbnails: window.innerWidth >= 640, properties: window.innerWidth >= 1100 })
+  const { view, setView } = useEditorView()
   const [zoom, setZoom] = useState(() => window.innerWidth < 640 ? 0.5 : 0.85)
   const [pages, setPages] = useState<DocumentPageView[]>([])
   const [thumbnails, setThumbnails] = useState<string[]>([])
@@ -142,6 +175,8 @@ export default function DocumentEdit({ document: initial, editorContext }: { doc
       const canvas = canvasHost.current?.querySelector<HTMLElement>('[data-document-canvas]')
       if (!canvas || !pages.length) return
       try {
+        const { createDocumentThumbnails } = await import('@/lib/document-thumbnails')
+        if (cancelled) return
         const next = await createDocumentThumbnails(canvas, pages)
         if (cancelled) { next.forEach(URL.revokeObjectURL); return }
         thumbnailUrls.current.forEach(URL.revokeObjectURL); thumbnailUrls.current = next; setThumbnails(next)
@@ -215,6 +250,7 @@ export default function DocumentEdit({ document: initial, editorContext }: { doc
     if (!id) return
     try {
       if (context && (latestSaveState.current.status === 'conflict' || !await saveWithFeedback())) { reportSaveFailure(id); return }
+      const { printDocumentInPlace } = await import('@/lib/document-print')
       await printDocumentInPlace(autosave.latest.current, canvas)
       actionAlert.success(context ? 'บันทึกแล้ว พร้อมพิมพ์' : 'เอกสารพร้อมพิมพ์', 'เลือก Save as PDF ในหน้าต่างพิมพ์เพื่อบันทึกไฟล์ PDF', id)
     }
@@ -318,7 +354,7 @@ export default function DocumentEdit({ document: initial, editorContext }: { doc
       <div ref={stage} className="de-canvas-host document-stage" onScroll={(event) => { const top = event.currentTarget.scrollTop / zoom; const index = pages.findIndex((page, index) => top < (pages[index + 1]?.top ?? Infinity)); if (index >= 0) setCurrentPage(index) }}><div ref={canvasHost}><DocumentCanvas document={doc} onChange={commit} onEditor={setEditor} selectedObjectId={selectedId} onSelectObject={setSelectedId} zoom={zoom} showRuler={view.ruler} showGrid={view.grid} showMarks={view.marks} onPages={onPages} /></div></div>
       {view.properties && <ObjectProperties object={selected} document={doc} editor={editor} onChange={changeObject} onReplaceImage={() => { if (actionInProgress.current) return; replaceImageId.current = selectedId; uploadInline.current = false; uploadInput.current?.click() }} onClose={() => setView((current) => ({ ...current, properties: false }))} onDuplicate={() => { if (selected) { const copy = { ...selected, id: crypto.randomUUID(), x: selected.x + 5, y: selected.y + 5, anchor: selected.anchor.kind === 'paragraph' ? { ...selected.anchor, offsetY: (selected.anchor.offsetY || 0) + 5 } : selected.anchor, zIndex: Math.max(...doc.objects.map((item) => item.zIndex)) + 1 }; commit({ objects: [...doc.objects, copy] }); setSelectedId(copy.id) } }} onDelete={() => { commit({ objects: doc.objects.filter((object) => object.id !== selectedId) }); setSelectedId(null) }} />}
     </div>
-    <footer className="de-statusbar"><button onClick={() => setView({ ...view, thumbnails: !view.thumbnails })} title="แสดง / ซ่อนหน้าเอกสาร"><FileText size={15} /></button><span>หน้า {Math.min(currentPage + 1, Math.max(1, pages.length))} จาก {Math.max(1, pages.length)}</span><span>{wordCount.toLocaleString('th-TH')} คำ</span><span className="hidden sm:inline">ภาษาไทย · {doc.pageSettings.size}</span><div className="ml-auto flex items-center gap-2"><button onClick={() => setView({ ...view, properties: !view.properties })} title="คุณสมบัติ" aria-label="แสดง / ซ่อนคุณสมบัติ"><PanelRight size={17} /></button><button aria-label="ซูมออก" onClick={() => setZoom(Math.max(0.5, zoom - 0.1))}><MinusIcon /></button><input aria-label="ซูมเอกสาร" type="range" min={0.5} max={2} step={0.05} value={zoom} onChange={(event) => setZoom(Number(event.target.value))} /><button onClick={() => setZoom(Math.min(2, zoom + 0.1))} aria-label="ซูมเข้า"><Plus size={14} /></button><span>{Math.round(zoom * 100)}%</span></div></footer>
+    <footer className="de-statusbar"><button onClick={() => setView({ ...view, thumbnails: !view.thumbnails })} aria-expanded={view.thumbnails} aria-label="แสดง / ซ่อนหน้าเอกสาร" title="แสดง / ซ่อนหน้าเอกสาร"><FileText size={15} /></button><span>หน้า {Math.min(currentPage + 1, Math.max(1, pages.length))} จาก {Math.max(1, pages.length)}</span><span>{wordCount.toLocaleString('th-TH')} คำ</span><span className="hidden sm:inline">ภาษาไทย · {doc.pageSettings.size}</span><div className="ml-auto flex items-center gap-2"><button onClick={() => setView({ ...view, properties: !view.properties })} title="คุณสมบัติ" aria-expanded={view.properties} aria-label="แสดง / ซ่อนคุณสมบัติ"><PanelRight size={17} /></button><button aria-label="ซูมออก" onClick={() => setZoom(Math.max(0.5, zoom - 0.1))}><MinusIcon /></button><input aria-label="ซูมเอกสาร" type="range" min={0.5} max={2} step={0.05} value={zoom} onChange={(event) => setZoom(Number(event.target.value))} /><button onClick={() => setZoom(Math.min(2, zoom + 0.1))} aria-label="ซูมเข้า"><Plus size={14} /></button><span>{Math.round(zoom * 100)}%</span></div></footer>
     <input ref={uploadInput} type="file" accept="image/jpeg,image/png,image/webp" className="hidden" aria-label="ไฟล์รูปภาพเอกสาร" onChange={(event) => receiveImage(event.target.files?.[0])} />
     <Dialog.Root open={modal !== null} onOpenChange={(open) => { if (!open) setModal(null) }}><Dialog.Portal><Dialog.Overlay className="de-dialog-overlay" /><Dialog.Content className="de-dialog"><div className="flex items-center justify-between gap-4"><Dialog.Title className="text-lg font-semibold">{modal === 'find' ? 'ค้นหาและแทนที่' : modal === 'versions' ? 'ประวัติรุ่นเอกสาร' : 'ตรวจโครงสร้างเอกสาร'}</Dialog.Title><Dialog.Close aria-label="ปิดหน้าต่าง"><X size={20} /></Dialog.Close></div><Dialog.Description className="mt-1 text-xs text-slate-500">{modal === 'versions' ? 'ระบบเก็บรุ่นก่อนแก้ไขไว้ การคืนรุ่นจะสร้างประวัติใหม่' : 'ทำงานกับข้อมูลต้นฉบับของเอกสารที่กำลังเปิด'}</Dialog.Description>
       {modal === 'find' && <div className="mt-5 grid gap-3"><label className="de-property-field">ค้นหา<input autoFocus value={find} onChange={(event) => { setFind(event.target.value); setMatchIndex(0); findMatches(event.target.value) }} /></label><label className="de-property-field">แทนที่ด้วย<input value={replacement} onChange={(event) => setReplacement(event.target.value)} /></label><div className="flex items-center gap-2"><span className="mr-auto text-xs">พบ {matches.length} ตำแหน่ง</span><Button size="icon" variant="outline" aria-label="ผลก่อนหน้า" onClick={() => goMatch(matchIndex - 1)}><ChevronLeft size={18} /></Button><Button size="icon" variant="outline" aria-label="ผลถัดไป" onClick={() => goMatch(matchIndex + 1)}><ChevronRight size={18} /></Button><Button size="sm" variant="outline" disabled={!matches.length} onClick={() => replaceMatches(false)}>แทนที่</Button><Button size="sm" disabled={!matches.length} onClick={() => replaceMatches(true)}>แทนที่ทั้งหมด</Button></div></div>}

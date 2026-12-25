@@ -1,0 +1,1 @@
+import{n as e}from"./IconBase.es-CGZWhZF2.js";import{t}from"./teaching-workspace-C0OAGBYP.js";var n=e();function r(e){return(0,n.jsx)(t,{...e,mode:e.workspace?.mode===`edit`?`edit`:`create`,sourceRecord:null},e.workspace?.draft?.id||`new-record`)}export{r as default};

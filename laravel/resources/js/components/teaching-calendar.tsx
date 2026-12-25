@@ -98,7 +98,7 @@ function CalendarPanel({ scope, week, district, manage, busy, setBusy, reload }:
   useEffect(() => {
     const controller = new AbortController()
     loadTeachingCalendar(scope, controller.signal)
-      .then(setCalendar).catch(e => { if (!controller.signal.aborted) setError(e.message) })
+      .then(setCalendar).catch(e => { if (!controller.signal.aborted) setError(e instanceof TypeError ? 'โหลดปฏิทินไม่ได้ โปรดตรวจอินเทอร์เน็ตแล้วกดโหลดอีกครั้ง' : e.message) })
     return () => controller.abort()
   }, [scope])
 

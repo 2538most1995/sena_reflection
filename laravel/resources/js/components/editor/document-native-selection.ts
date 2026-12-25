@@ -178,12 +178,17 @@ export const NativeTextSelection = Extension.create<{ onTextMenu?: (request: Sel
             setSelection(anchor, head)
           }
         }
+        // A managed mouse selection is already committed. Deferring its transaction
+        // can restore an old caret after an immediate arrow key or text input.
+        const managed = !!mouseAnchor
         mouseAnchor = null
         ownerWindow.cancelAnimationFrame(frame)
-        frame = ownerWindow.requestAnimationFrame(() => {
+        const complete = () => {
           selecting.delete(view)
           if (!destroyed) view.dispatch(view.state.tr.setMeta('document-native-selection-finished', true).setMeta('addToHistory', false))
-        })
+        }
+        if (managed) complete()
+        else frame = ownerWindow.requestAnimationFrame(complete)
       }
       view.dom.addEventListener('pointerdown', start, true)
       view.dom.addEventListener('mousedown', mouseDown, true)

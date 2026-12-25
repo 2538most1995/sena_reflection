@@ -85,6 +85,39 @@ test.describe('Web document editor against an isolated Laravel fixture', () => {
     }
   })
 
+  test('resizing the editor clears overlays and restores the desktop panels without losing text', async ({ page }) => {
+    await createDocument(page)
+    const editor = page.getByRole('textbox', { name: 'เนื้อหาเอกสาร', exact: true })
+    await editor.fill('ข้อความระหว่างปรับหน้าจอ')
+    const pages = page.locator('.de-thumbnails')
+    const properties = page.locator('.de-properties')
+    await expect(pages).toBeVisible()
+    await expect(properties).toBeVisible()
+    await page.setViewportSize({ width: 390, height: 844 })
+    await expect(pages).toBeHidden()
+    await expect(properties).toBeHidden()
+    await page.getByRole('button', { name: 'แสดง / ซ่อนหน้าเอกสาร', exact: true }).click()
+    await expect(pages).toBeVisible()
+    await page.getByRole('button', { name: 'แสดง / ซ่อนคุณสมบัติ', exact: true }).click()
+    await expect(properties).toBeVisible()
+    await expect(pages).toBeHidden()
+    await page.setViewportSize({ width: 1440, height: 1000 })
+    await expect(pages).toBeVisible()
+    await expect(properties).toBeVisible()
+    await expect(editor).toContainText('ข้อความระหว่างปรับหน้าจอ')
+    await page.getByRole('slider', { name: 'ซูมเอกสาร', exact: true }).fill('0.5')
+    await expect.poll(() => page.locator('.document-vertical-marker--before, .document-vertical-marker--after').evaluateAll(([before, after]) =>
+      !!before && !!after && before.getBoundingClientRect().bottom <= after.getBoundingClientRect().top,
+    )).toBe(true)
+    const targets = await page.locator('.document-indent-marker, .document-vertical-marker, .de-statusbar button').evaluateAll(nodes => nodes.map(node => node.getBoundingClientRect().toJSON()))
+    expect(targets.length).toBeGreaterThanOrEqual(4)
+    for (const target of targets) {
+      expect(target.width).toBeGreaterThanOrEqual(24)
+      expect(target.height).toBeGreaterThanOrEqual(24)
+    }
+    await saved(page)
+  })
+
   test('Enter advances one record line above anchored photos and retains the caption after save and reload', async ({ page }) => {
     const errors: string[] = []
     page.on('pageerror', error => errors.push(error.message))
@@ -861,9 +894,15 @@ test.describe('Web document editor against an isolated Laravel fixture', () => {
   })
 
   test('signature and image body drags keep physical positions across zoom, undo and reload', async ({ page }) => {
-    const id = process.env.SENA_E2E_DOCUMENT_ID
+    const id = ownsFixture ? (await createDocument(page, { type: 'doc', content: [
+      { type: 'paragraph', content: [{ type: 'text', text: 'ทดสอบตำแหน่งลายเซ็น' }] },
+      { type: 'recordSignature', attrs: { index: 1, width: 430 }, content: [
+        { type: 'paragraph', content: [{ type: 'text', text: 'ผู้บันทึก' }] },
+      ] },
+      { type: 'paragraph' },
+    ] })).id : process.env.SENA_E2E_DOCUMENT_ID
     test.skip(!id, 'Provide a dedicated native-template document fixture to test signature dragging.')
-    await page.goto(`/documents/${id}/edit`)
+    if (!ownsFixture) await page.goto(`/documents/${id}/edit`)
     const editor = page.getByRole('textbox', { name: 'เนื้อหาเอกสาร', exact: true })
     await expect(editor).toBeVisible()
     await saved(page)

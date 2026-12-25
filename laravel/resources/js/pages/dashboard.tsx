@@ -110,7 +110,7 @@ function Metric({
       )}
     >
       <div className="flex items-center justify-between gap-2">
-        <span className="truncate text-[11.5px] font-medium text-muted-foreground sm:text-xs">{label}</span>
+        <span className="min-w-0 wrap-anywhere text-[11.5px] font-medium text-muted-foreground sm:text-xs">{label}</span>
         <IconBadge tone={tone} size="sm">
           <Icon size={15} weight="duotone" />
         </IconBadge>
@@ -126,10 +126,10 @@ function Metric({
           <div className="h-1.5 overflow-hidden rounded-full bg-muted" aria-hidden="true">
             <div className="h-full rounded-full bg-primary transition-[width] duration-300" style={{ width: `${Math.min(100, Math.max(0, progress))}%` }} />
           </div>
-          {detail && <p className="truncate text-[10.5px] text-muted-foreground">{detail}</p>}
+          {detail && <p className="wrap-anywhere text-[10.5px] text-muted-foreground">{detail}</p>}
         </div>
       ) : detail ? (
-        <p className="mt-1.5 truncate text-[10.5px] text-muted-foreground">{detail}</p>
+        <p className="mt-1.5 wrap-anywhere text-[10.5px] text-muted-foreground">{detail}</p>
       ) : (
         <div className="mt-1.5 h-3.5" aria-hidden="true" />
       )}
@@ -951,6 +951,11 @@ export default function Dashboard(props: Props) {
     }
   }, [props.drafts])
 
+  const { year, semester, scope } = props.filters
+  const viewingTerm = scope === 'all' ? 'ทุกภาคเรียน'
+    : semester && year ? `${semester}/${year}`
+    : year ? `ปี ${year}` : semester ? `ภาคเรียน ${semester}` : props.activeTerm?.term
+
   return (
     <AppShell>
       <Head title="ภาพรวม" />
@@ -958,11 +963,14 @@ export default function Dashboard(props: Props) {
         <div className="min-w-0">
           <div className="flex flex-wrap items-center gap-2">
             <h1 className="text-lg font-bold tracking-[-0.025em] text-foreground sm:text-xl">ภาพรวมบันทึกหลังการสอน</h1>
-            {props.activeTerm?.term && (
+            {viewingTerm && (
               <Badge variant="default" className="gap-1 px-2.5 py-0.5 font-semibold">
                 <CalendarBlank size={12} weight="bold" />
-                ภาคเรียน {props.activeTerm.term}
+                กำลังดู {viewingTerm}
               </Badge>
+            )}
+            {props.activeTerm?.term && props.activeTerm.term !== viewingTerm && (
+              <span className="text-xs text-muted-foreground">ภาคปัจจุบัน {props.activeTerm.term}</span>
             )}
             {props.activeTerm?.source === 'sdl' && (
               <Badge variant="success" className="gap-1 px-2 py-0.5 font-medium">
@@ -981,7 +989,7 @@ export default function Dashboard(props: Props) {
 
       <FlashMessages />
 
-      <section className="mb-5 grid grid-cols-2 gap-3 lg:grid-cols-4" aria-label="สรุปข้อมูล">
+      <section className="mb-5 grid grid-cols-2 gap-3 max-[22rem]:grid-cols-1 lg:grid-cols-4" aria-label="สรุปข้อมูล">
         <Metric label="รายการที่แสดง" value={number(summary.record_count)} unit="บันทึก" icon={BookOpenText} tone="blue" detail="รายการตามตัวกรองปัจจุบัน" />
         <Metric label="จำนวนสัปดาห์" value={number(summary.week_count)} unit="สัปดาห์" icon={CalendarDots} tone="indigo" detail="สัปดาห์ที่มีการบันทึก" />
         <Metric
@@ -996,15 +1004,15 @@ export default function Dashboard(props: Props) {
           emphasized
           label="อัตรามาเรียนเฉลี่ย"
           value={`${rate.toFixed(1)}%`}
-          unit="ของผู้เรียน"
+          unit="ของยอดรวม"
           icon={CheckCircle}
           tone="emerald"
           progress={rate}
-          detail={`${number(totalPresent)} คน จาก ${number(totalStudents)} คน`}
+          detail={`มาเรียน ${number(totalPresent)} จาก ${number(totalStudents)} คน-ครั้ง`}
         />
       </section>
 
-      <DashboardCharts records={recordList} uniqueStudents={Number(summary.unique_present_students) || 0} featuredDraft={featuredDraft} />
+      <DashboardCharts records={recordList} featuredDraft={featuredDraft} />
 
       <AcademicTermNotice active={props.activeTerm} filters={props.filters} district={district} olderCount={props.olderRecordCount} />
 

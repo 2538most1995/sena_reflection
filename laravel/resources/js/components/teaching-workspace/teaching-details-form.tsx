@@ -17,6 +17,7 @@ import { teachingLevels, selectedTeachingGroups } from './types'
 import { searchSubjects, subjectsForLevel, withOrientationSubject } from './subject-options'
 
 type Props = {
+  errors: Record<string, string | undefined>
   levelCode: LevelCode
   value: TeachingLevelDraft
   groups: GroupOption[]
@@ -40,6 +41,7 @@ type Props = {
 }
 
 export function TeachingDetailsForm({
+  errors,
   levelCode,
   value,
   groups,
@@ -61,6 +63,9 @@ export function TeachingDetailsForm({
   onReorderImages,
   onRefreshSubjects,
 }: Props) {
+  const subjectId = `subject-${levelCode}`
+  const groupErrorId = `group-error-${levelCode}`
+  const attendanceErrorId = `attendance-error-${levelCode}`
   const term = `${scope.semester}/${scope.year}`
   const level = teachingLevels.find((item) => item.code === levelCode) ?? teachingLevels[0]
   const catalogueGroups = useMemo(() => {
@@ -206,14 +211,15 @@ export function TeachingDetailsForm({
           </div>
           {multipleGroups ? (
             <div className="grid gap-3" data-workspace-field="group">
-              <fieldset className="max-h-60 overflow-y-auto rounded-lg border bg-card p-2" disabled={loadState.loading}>
+              <fieldset aria-invalid={!!errors.group} aria-describedby={errors.group ? groupErrorId : undefined} className="max-h-60 overflow-y-auto rounded-lg border bg-card p-2" disabled={loadState.loading}>
                 <legend className="px-1 text-xs font-medium">เลือกกลุ่มเรียนที่จะรวมในบันทึกเดียว</legend>
                 {selectableGroups.map(group => <label key={group.group_code} className="flex cursor-pointer items-start gap-3 rounded-md px-2 py-2.5 text-sm hover:bg-muted/40"><input type="checkbox" className="mt-1 size-4 shrink-0 accent-primary" checked={pendingGroupCodes.includes(group.group_code)} onChange={event => setPendingGroupCodes(current => event.target.checked ? [...current, group.group_code] : current.filter(code => code !== group.group_code))} /><span className="min-w-0 break-words">{group.class_name || group.group_code} {group.class_name && <small className="text-muted-foreground">({group.group_code})</small>}</span></label>)}
               </fieldset>
+              {errors.group && <p id={groupErrorId} className="text-xs text-destructive">{errors.group} กรุณากดใช้กลุ่มที่เลือกเพื่อยืนยัน</p>}
               <Button type="button" variant="outline" className="h-auto min-h-10 whitespace-normal py-2 text-center" disabled={loadState.loading || !pendingGroups.length} onClick={() => void onSelectGroup(pendingGroups)}>ใช้กลุ่มที่เลือกและรวมรายชื่อ ({pendingGroups.length})</Button>
             </div>
           ) : (
-            <FormField label="เลือกกลุ่มเรียน">
+            <FormField error={errors.group} label="เลือกกลุ่มเรียน">
               <NativeSelect
                 data-workspace-field="group"
                 className="truncate"
@@ -248,7 +254,7 @@ export function TeachingDetailsForm({
           </div>
           {manualSubject || (!subjectsLoading && !selectableSubjects.length) ? (
             <div className="grid gap-3 sm:grid-cols-2">
-              <FormField label="ชื่อรายวิชา *">
+              <FormField error={errors.subject} label="ชื่อรายวิชา *">
                 <Input ref={manualSubjectInputRef} data-workspace-field="subject" maxLength={150} value={value.subject} onChange={(event) => onChange({ ...value, subject: event.target.value })} placeholder="ระบุชื่อวิชา" />
               </FormField>
               <FormField label="รหัสวิชา">
@@ -256,10 +262,13 @@ export function TeachingDetailsForm({
               </FormField>
             </div>
           ) : (
-            <FormField label="เลือกรายวิชา *">
+            <FormField htmlFor={subjectId} error={errors.subject} label="เลือกรายวิชา *">
               <div ref={comboboxRef} className="relative">
                 <button
                   ref={triggerRef}
+                  id={subjectId}
+                  aria-invalid={!!errors.subject}
+                  aria-describedby={errors.subject ? `${subjectId}-description` : undefined}
                   type="button"
                   data-workspace-field="subject"
                   disabled={!selectableSubjects.length}
@@ -471,7 +480,7 @@ export function TeachingDetailsForm({
           <p className="text-xs text-muted-foreground">ส่วนสำคัญของบันทึกจะแสดงตลอดและบันทึกอัตโนมัติ</p>
         </div>
       </div>
-      <FormField label="ผลการจัดการเรียนรู้ *" hint={`${value.result.length.toLocaleString('th-TH')} / 10,000 ตัวอักษร`}><Textarea data-workspace-field="result" rows={6} maxLength={10000} value={value.result} onChange={(event) => onChange({ ...value, result: event.target.value })} placeholder="สรุปผลการเรียนรู้ สิ่งที่ผู้เรียนทำได้ และหลักฐานที่สังเกตพบ" /></FormField>
+      <FormField error={errors.result} label="ผลการจัดการเรียนรู้ *" hint={`${value.result.length.toLocaleString('th-TH')} / 10,000 ตัวอักษร`}><Textarea data-workspace-field="result" rows={6} maxLength={10000} value={value.result} onChange={(event) => onChange({ ...value, result: event.target.value })} placeholder="สรุปผลการเรียนรู้ สิ่งที่ผู้เรียนทำได้ และหลักฐานที่สังเกตพบ" /></FormField>
       <div className="grid gap-4 md:grid-cols-2"><FormField label="ปัญหาและอุปสรรค" hint={`${value.problem.length.toLocaleString('th-TH')} ตัวอักษร`}><Textarea rows={5} value={value.problem} onChange={(event) => onChange({ ...value, problem: event.target.value })} placeholder="บันทึกปัญหาที่เกิดขึ้นจริง" /></FormField><FormField label="ข้อเสนอแนะและแนวทางแก้ไข" hint={`${value.suggestion.length.toLocaleString('th-TH')} ตัวอักษร`}><Textarea rows={5} value={value.suggestion} onChange={(event) => onChange({ ...value, suggestion: event.target.value })} placeholder="แนวทางสำหรับสัปดาห์ถัดไป" /></FormField></div>
     </section>
 
@@ -484,10 +493,14 @@ export function TeachingDetailsForm({
         </div>
       </div>
       {value.attendance_mode === 'roster' && value.attendance.length > 0 && value.attendance_term !== term && <div role="status" className="grid gap-3 rounded-2xl border border-amber-300/70 bg-amber-50 p-4 text-sm text-amber-900 dark:border-amber-800 dark:bg-amber-950/40 dark:text-amber-100"><p><b>เปลี่ยนภาคเรียนแล้ว กรุณาตรวจรายชื่อใหม่</b><br />รายชื่อนี้มาจากภาคเรียน {value.attendance_term || 'ที่ยังไม่ระบุ'} แต่บันทึกกำลังใช้ภาคเรียน {term} สถานะเช็กชื่อเดิมยังคงอยู่ กรุณาอัปเดตรายชื่อและตรวจผู้มาเรียนตามจริง</p><Button type="button" variant="outline" size="sm" className="justify-self-start" disabled={loadState.loading || !value.class_group_code} onClick={() => void onSelectGroup(selectedGroups)}>{loadState.loading ? 'กำลังโหลดรายชื่อ...' : 'อัปเดตรายชื่อภาคเรียนนี้'}</Button></div>}
-      <div className="inline-flex w-fit flex-wrap gap-1 rounded-xl border border-border/80 bg-muted/40 p-1" role="group" aria-label="รูปแบบข้อมูลผู้เรียน"><Button type="button" size="sm" variant={value.attendance_mode === 'roster' ? 'default' : 'ghost'} className="h-8 rounded-lg" aria-pressed={value.attendance_mode === 'roster'} onClick={() => onChange({ ...value, attendance_mode: 'roster', total: value.attendance.length, present: value.attendance.filter((row) => row.present).length, attendance_reviewed: false })}>เช็กรายชื่อรายคน</Button><Button type="button" size="sm" variant={value.attendance_mode === 'counts' ? 'default' : 'ghost'} className="h-8 rounded-lg" aria-pressed={value.attendance_mode === 'counts'} onClick={() => onChange({ ...value, attendance_mode: 'counts', attendance_reviewed: false })}>ระบุยอดรวมแทนรายชื่อ</Button></div>
+      {value.attendance_mode === 'roster' && errors.attendance && <p className="text-xs font-medium text-destructive" id={attendanceErrorId}>{errors.attendance}</p>}
+      <div className="inline-flex w-fit flex-wrap gap-1 rounded-xl border border-border/80 bg-muted/40 p-1" role="group" aria-label="รูปแบบข้อมูลผู้เรียน"><Button
+        data-workspace-field={value.attendance_mode === 'roster' ? 'attendance' : undefined}
+        aria-describedby={value.attendance_mode === 'roster' && errors.attendance ? attendanceErrorId : undefined}
+        aria-invalid={value.attendance_mode === 'roster' && !!errors.attendance} type="button" size="sm" variant={value.attendance_mode === 'roster' ? 'default' : 'ghost'} className="h-8 rounded-lg" aria-pressed={value.attendance_mode === 'roster'} onClick={() => onChange({ ...value, attendance_mode: 'roster', total: value.attendance.length, present: value.attendance.filter((row) => row.present).length, attendance_reviewed: false })}>เช็กรายชื่อรายคน</Button><Button type="button" size="sm" variant={value.attendance_mode === 'counts' ? 'default' : 'ghost'} className="h-8 rounded-lg" aria-pressed={value.attendance_mode === 'counts'} onClick={() => onChange({ ...value, attendance_mode: 'counts', attendance_reviewed: false })}>ระบุยอดรวมแทนรายชื่อ</Button></div>
       {value.attendance_mode === 'counts' ? <div className="grid gap-4 rounded-2xl border border-border/80 bg-muted/20 p-4">
         <div className="flex items-start gap-2 rounded-lg bg-amber-500/10 px-3 py-2 text-xs text-amber-800 dark:text-amber-200"><WarningCircle size={17} className="mt-0.5 shrink-0" />ระบุยอดรวมผู้เรียนและจำนวนมาเรียนตามข้อมูลจริง</div>
-        <div className="grid gap-4 sm:grid-cols-2"><FormField label="ผู้เรียนทั้งหมด"><Input data-workspace-field="attendance" type="number" min={0} max={10000} value={value.total} onChange={(event) => { const total = Math.max(0, Number(event.target.value)); onChange({ ...value, total, present: Math.min(value.present, total), attendance_reviewed: false }) }} /></FormField><FormField label="มาเรียน"><Input type="number" min={0} max={value.total} value={value.present} onChange={(event) => onChange({ ...value, present: Math.max(0, Math.min(Number(event.target.value), value.total)), attendance_reviewed: false })} /></FormField></div>
+        <div className="grid gap-4 sm:grid-cols-2"><FormField error={errors.attendance} label="ผู้เรียนทั้งหมด"><Input data-workspace-field="attendance" type="number" min={0} max={10000} value={value.total} onChange={(event) => { const total = Math.max(0, Number(event.target.value)); onChange({ ...value, total, present: Math.min(value.present, total), attendance_reviewed: false }) }} /></FormField><FormField label="มาเรียน"><Input type="number" min={0} max={value.total} value={value.present} onChange={(event) => onChange({ ...value, present: Math.max(0, Math.min(Number(event.target.value), value.total)), attendance_reviewed: false })} /></FormField></div>
       </div> : <AttendancePicker rows={value.attendance} levelCode={levelCode} groupCode={savedGroups.map(group => group.group_code)} state={loadState} onReload={() => void onSelectGroup(selectedGroups)} onChange={(attendance) => onChange({ ...value, attendance, attendance_mode: 'roster', total: attendance.length, present: attendance.filter((row) => row.present).length })} />}
     </section>
 

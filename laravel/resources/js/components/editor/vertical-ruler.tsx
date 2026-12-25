@@ -6,7 +6,7 @@ import { paragraphIndentTargets } from '@/lib/document-indent'
 import { paragraphSpacingPreviewKey, type ParagraphSpacingTarget } from './document-extensions'
 import { nativeTextSelectionActive } from './document-native-selection'
 
-export const VERTICAL_RULER_GUTTER = 48
+export const VERTICAL_RULER_GUTTER = 56
 type Kind = 'top' | 'bottom' | 'before' | 'after'
 const labels: Record<Kind, string> = { top: 'ขอบบนกระดาษ', bottom: 'ขอบล่างกระดาษ', before: 'ระยะก่อนย่อหน้า', after: 'ระยะหลังย่อหน้า' }
 type Margins = PageSettings['margins']
@@ -145,12 +145,15 @@ export function VerticalRuler(props: Props) {
     const step = event.shiftKey ? 5 : event.altKey ? 0.1 : kind === 'top' || kind === 'bottom' ? 0.5 : 1
     commit({ kind, pointer: -1, startY: 0, profile: measure(), margins, doc: editor?.state.doc || null, delta: (event.key === 'ArrowUp' ? -1 : 1) * step, frame: 0 })
   }
+  // Separate hit areas on short lines at low zoom without moving the visible marks.
+  const spacingShift = Math.max(0, 25 - (profile.afterY - profile.beforeY) * zoom) / 2
+  const hitOffset = (kind: Kind) => kind === 'before' ? -spacingShift : kind === 'after' ? spacingShift : 0
   return <div className="document-vertical-ruler-control" role="group" aria-label={`ไม้บรรทัดแนวตั้งหน้า ${page + 1}`} data-print-hidden style={{ top, height: height * zoom }}>
     <div className="document-vertical-margin" style={{ height: margins.top * MM_TO_PX * zoom }} />
     <div className="document-vertical-margin" style={{ top: (height - margins.bottom * MM_TO_PX) * zoom, bottom: 0 }} />
     {Array.from({ length: Math.floor(height / MM_TO_PX / 5) + 1 }, (_, index) => <span className="document-vertical-tick" key={index} style={{ top: index * 5 * MM_TO_PX * zoom }} aria-hidden="true">{index % 2 === 0 ? index / 2 : ''}</span>)}
     {(['top', 'bottom', ...(profile.page === page && profile.targets.length ? ['before', 'after'] : [])] as Kind[]).map(kind => <button key={kind} type="button" role="slider" aria-orientation="vertical" aria-label={labels[kind]} aria-valuemin={0} aria-valuemax={kind === 'top' || kind === 'bottom' ? 100 : 120} aria-valuenow={Number((preview?.kind === kind ? preview.value : valueFor(kind)).toFixed(2))} aria-valuetext={text(kind, preview?.kind === kind ? preview.value : valueFor(kind))} disabled={disabled || ((kind === 'before' || kind === 'after') && !editor?.isEditable)} title={`${text(kind, valueFor(kind))} · ลากหรือใช้ลูกศรขึ้นลง`}
-      className={`document-vertical-marker document-vertical-marker--${kind}`} style={{ top: preview?.kind === kind ? preview.y : yFor(kind) * zoom }} onPointerDown={event => start(event, kind)} onPointerMove={update} onPointerUp={event => finish(event)} onPointerCancel={event => finish(event, true)} onLostPointerCapture={event => finish(event, true)} onKeyDown={event => keyboard(event, kind)}><span /></button>)}
+      className={`document-vertical-marker document-vertical-marker--${kind}`} style={{ top: (preview?.kind === kind ? preview.y : yFor(kind) * zoom) + hitOffset(kind) }} onPointerDown={event => start(event, kind)} onPointerMove={update} onPointerUp={event => finish(event)} onPointerCancel={event => finish(event, true)} onLostPointerCapture={event => finish(event, true)} onKeyDown={event => keyboard(event, kind)}><span style={{ transform: `translateY(${-hitOffset(kind)}px)` }} /></button>)}
     {preview && <><div className="document-vertical-guide" style={{ top: preview.y, width: width * zoom }} /><output className="document-vertical-value" style={{ top: Math.max(2, preview.y - 32) }}>{text(preview.kind, preview.value)}</output></>}
   </div>
 }

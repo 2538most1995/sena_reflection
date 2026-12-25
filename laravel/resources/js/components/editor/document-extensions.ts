@@ -611,10 +611,16 @@ export const RecordSignature = Node.create({
         if (width === Number(image.getAttribute('width')) && height === Number(image.getAttribute('height'))) return
         commitImage({ imageWidth: width, imageHeight: height })
       }
+      // offsetWidth rounds A4 widths to whole pixels, which drifts at fractional zoom.
+      const signatureZoom = () => {
+        const canvas = dom.closest<HTMLElement>('[data-document-canvas]')
+        const width = Number(canvas?.dataset.pageWidth)
+        return canvas && width > 0 ? canvas.getBoundingClientRect().width / width : 1
+      }
       resizeHandle.addEventListener('pointerdown', event => {
         if (resize || !event.isPrimary || event.button !== 0 || !editor.isEditable || editor.view.composing) return
         const bounds = image.getBoundingClientRect()
-        const zoom = editor.view.dom.getBoundingClientRect().width / editor.view.dom.offsetWidth
+        const zoom = signatureZoom()
         if (!bounds.width || !bounds.height || !zoom) return
         event.preventDefault()
         resize = { pointerId: event.pointerId, clientX: event.clientX, clientY: event.clientY, zoom, width: bounds.width / zoom, height: bounds.height / zoom }
@@ -731,7 +737,7 @@ export const RecordSignature = Node.create({
           offsetX = Number(currentNode.attrs.offsetX) || 0
           offsetY = Number(currentNode.attrs.offsetY) || 0
           originalY = offsetY
-          scale = editor.view.dom.getBoundingClientRect().width / editor.view.dom.offsetWidth || 1
+          scale = signatureZoom() || 1
           dragging = true
           interaction = event.interaction
           dom.classList.add('is-dragging')

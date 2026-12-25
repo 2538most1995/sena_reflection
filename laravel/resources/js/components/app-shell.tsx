@@ -65,7 +65,7 @@ function Brand({ compact = false }: { compact?: boolean }) {
     <Link href="/" className={cn('focus-ring flex shrink-0 items-center gap-2 rounded-xl', compact && 'justify-center')} aria-label="SENA Reflection หน้าหลัก">
       <BrandMark size={compact ? 'sm' : 'md'} />
       {!compact && (
-        <span className="min-w-0 leading-tight">
+        <span className="min-w-0 leading-tight max-[22rem]:hidden">
           <b className="block truncate text-[13px] font-semibold tracking-[-0.015em] text-foreground">SENA Reflection</b>
           <small className="block truncate text-[10.5px] text-muted-foreground">สกร.อำเภอเสนา</small>
         </span>
@@ -185,7 +185,7 @@ export function AppShell({ children, wide = false }: { children: React.ReactNode
               <SidebarSimple size={18} weight="duotone" />
             </button>
 
-            <div className="lg:hidden">
+            <div className="min-w-0 lg:hidden">
               <Brand />
             </div>
 
@@ -196,13 +196,13 @@ export function AppShell({ children, wide = false }: { children: React.ReactNode
               </div>
             )}
 
-            <div className="ml-auto flex shrink-0 items-center gap-1.5">
+            <div className="ml-auto flex shrink-0 items-center gap-1.5 max-[22rem]:gap-0.5">
               {!isCreatePage && (
-                <Button asChild size="sm" className="h-8 gap-1 rounded-xl px-3 text-xs font-semibold">
+                <Button asChild size="sm" className="h-8 gap-1 rounded-xl px-3 text-xs font-semibold max-[22rem]:size-8 max-[22rem]:p-0">
                   <Link href="/records/create">
                     <Plus size={14} weight="bold" />
                     <span className="hidden sm:inline">สร้างบันทึก</span>
-                    <span className="sm:hidden">สร้าง</span>
+                    <span className="sm:hidden max-[22rem]:sr-only">สร้าง</span>
                   </Link>
                 </Button>
               )}
@@ -246,7 +246,7 @@ export function AppShell({ children, wide = false }: { children: React.ReactNode
           </div>
         </header>
 
-        <main id="main-content" className={cn('mx-auto w-full flex-1 px-3.5 py-4 pb-24 sm:px-5 sm:py-5 lg:px-6 lg:pb-8', wide ? 'max-w-none' : 'max-w-[1440px]')}>
+        <main id="main-content" tabIndex={-1} className={cn('mx-auto w-full scroll-mt-16 flex-1 px-3.5 py-4 pb-24 sm:px-5 sm:py-5 lg:px-6 lg:pb-8', wide ? 'max-w-none' : 'max-w-[1440px]')}>
           {children}
         </main>
       </div>
